@@ -1068,9 +1068,14 @@ export default function PlanningWorkspaceCore({
       const conflictCodes = new Set(["ROUTE_CONFLICT", "ROUTE_VERSION_CONFLICT", "ROUTE_DUPLICATE"])
       if (draftFailures.length > 0 && draftFailures.every(({ error }) => error?.code === ROUTE_COMMAND_QUEUED)) {
         if (selfPlanning) setBasket([])
+        // A refused command ahead in the queue is not «no internet»: saying so
+        // left an agent saving his route for six days (Zeytun, 2026-11-30).
+        const blocked = draftFailures.some(({ error }) => error?.blockedByConflict === true)
         setSaveMessage({
           tone: "warning",
-          text: t(operationMode === "publish" ? "managerShell.planQueuedPublish" : "managerShell.planQueuedDraft"),
+          text: t(blocked
+            ? "managerShell.planQueuedBehindConflict"
+            : operationMode === "publish" ? "managerShell.planQueuedPublish" : "managerShell.planQueuedDraft"),
         })
       } else if (draftFailures.length > 0) {
         const conflict = draftFailures.some(({ error }) => conflictCodes.has(error?.code))
