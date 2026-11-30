@@ -473,12 +473,17 @@ export default function WeekScreen() {
       setSelectedDate(null)
       return
     }
+    // While another month loads, the days on screen are the old month's. A
+    // week paged across the month's end (30 Nov → 7 Dec) is not in them, and
+    // choosing again here moved the agent to 1 Dec — the same week, not the
+    // next one. Choose once the new month is here.
+    if (loading) return
     const selectedStillExists = data.days.some((day) => day.date === selectedDate && sameMonth(day.date, anchor))
     if (selectedStillExists) return
     const today = data.days.find((day) => day.isToday && sameMonth(day.date, anchor))
     const firstOfMonth = data.days.find((day) => day.date === monthStartKey(anchor))
     setSelectedDate((today ?? firstOfMonth ?? data.days[0]).date)
-  }, [anchor, data, selectedDate])
+  }, [anchor, data, loading, selectedDate])
 
   const language = calendarLanguage(i18n.language)
   const copy = CALENDAR_COPY[language]
