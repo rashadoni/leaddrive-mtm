@@ -122,6 +122,10 @@ export type RouteCommandFlushResult = {
   }>
   error?: string
   retryAfterMs?: number
+  /** The queue stopped at a refused command the agent has to discard first. */
+  blockedByConflict?: boolean
+  /** Refused STARTs, taken out of the queue (see startNeverHoldsTheQueue). */
+  rejections?: Array<{ operationId: string; failure: ReturnType<typeof errorDetails> }>
 }
 
 export type RouteCommandSender = (
@@ -403,19 +407,46 @@ async function markRouteCommandConflict(operationId: string, failure: ReturnType
   })
 }
 
-async function nextFlushableRouteCommand(now: number): Promise<RouteCommandJournalItem | null> {
+/**
+ * A START carries no route content: nothing queued after it depends on it,
+ * and the server checks every later command's version on its own. So a START
+ * the server refused is dropped instead of parked. A parked one held back every
+ * route command of Zeytun's Ceyhun for six days (2026-11-24: a double tap, the
+ * second START refused as «already started»), while the planner said «waits
+ * for the internet». Phones that already hold such a START drop it here too.
+ */
+function startNeverHoldsTheQueue(item: RouteCommandJournalItem) {
+  return item.command === "START"
+}
+
+async function dropRefusedStarts(): Promise<void> {
+  const scope = getOfflineScope()
+  if (!scope) return
+  await serializeMutation(async () => {
+    if (getOfflineScope() !== scope) return
+    const items = await read()
+    const next = items.filter((item) => !(
+      item.scopeKey === scope && item.status === "conflict" && startNeverHoldsTheQueue(item)
+    ))
+    if (next.length !== items.length) await write(next)
+  })
+}
+
+async function nextFlushableRouteCommand(now: number): Promise<
+  { item: RouteCommandJournalItem } | { item: null; blockedByConflict: boolean }
+> {
   const entries = await allRouteCommandJournalEntries()
   for (const item of entries) {
     // A terminal receipt conflict is causally prior to every following item.
     // The planner must compose a fresh command after resolving it; background
     // sync must never guess that a later update/publish is now safe to send.
-    if (item.status === "conflict") return null
+    if (item.status === "conflict") return { item: null, blockedByConflict: true }
     // Preserve one causal queue: a command behind a backed-off write must
     // never leapfrog it and publish/update an unknown preceding mutation.
-    if (item.nextAttemptAt > now) return null
-    return item
+    if (item.nextAttemptAt > now) return { item: null, blockedByConflict: false }
+    return { item }
   }
-  return null
+  return { item: null, blockedByConflict: false }
 }
 
 /**
@@ -435,9 +466,11 @@ export async function flushRouteCommandJournal(
 ): Promise<RouteCommandFlushResult> {
   const result: RouteCommandFlushResult = { sent: 0, deferred: 0, conflicted: 0, acknowledgements: [] }
   const now = options?.now ?? Date.now
+  await dropRefusedStarts()
   while (true) {
-    const item = await nextFlushableRouteCommand(now())
-    if (!item) return result
+    const next = await nextFlushableRouteCommand(now())
+    if (!next.item) return next.blockedByConflict ? { ...result, blockedByConflict: true } : result
+    const item = next.item
     try {
       const response = asAppliedResponse(await send(requestFor(item)))
       if (!response) {
@@ -458,6 +491,15 @@ export async function flushRouteCommandJournal(
       await followUpAcknowledgedDraft(item, response, options?.ownOperationId)
     } catch (error) {
       const failure = errorDetails(error)
+      if (isTerminalConflict(error) && startNeverHoldsTheQueue(item)) {
+        const dropped = await acknowledgeRouteCommand(item.operationId)
+        if (!dropped) {
+          return { ...result, deferred: result.deferred + 1, error: "MOBILE_ROUTE_COMMAND_SCOPE_CHANGED" }
+        }
+        result.conflicted += 1
+        result.rejections = [...(result.rejections ?? []), { operationId: item.operationId, failure }]
+        continue
+      }
       if (isTerminalConflict(error)) {
         const marked = await markRouteCommandConflict(item.operationId, failure)
         return marked
@@ -555,6 +597,14 @@ export async function submitRouteCommand(
   const result = await flushRouteCommandJournal(send, { ...options, ownOperationId: item.operationId })
   const acknowledgement = result.acknowledgements.find((entry) => entry.operationId === item.operationId)
   if (acknowledgement) return acknowledgement.response
+  const rejection = result.rejections?.find((entry) => entry.operationId === item.operationId)
+  if (rejection) {
+    throw routeCommandError({
+      message: rejection.failure.error,
+      code: rejection.failure.code ?? "MOBILE_ROUTE_COMMAND_CONFLICT",
+      ...(rejection.failure.status !== undefined ? { status: rejection.failure.status } : {}),
+    })
+  }
 
   const current = (await allRouteCommandJournalEntries()).find((entry) => entry.operationId === item.operationId)
   if (current?.status === "conflict") {
@@ -564,9 +614,13 @@ export async function submitRouteCommand(
       ...(current.conflict?.status !== undefined ? { status: current.conflict.status } : {}),
     })
   }
-  throw routeCommandError({
+  const queued = routeCommandError({
     message: result.error ?? "MOBILE_ROUTE_COMMAND_QUEUED",
     code: "MOBILE_ROUTE_COMMAND_QUEUED",
     ...(result.retryAfterMs !== undefined ? { retryAfterMs: result.retryAfterMs } : {}),
-  })
+  }) as ReturnType<typeof routeCommandError> & { blockedByConflict?: true }
+  // Saved, but not waiting for the internet: a refused command ahead of it
+  // has to be discarded first, and only the agent can say so.
+  if (result.blockedByConflict) queued.blockedByConflict = true
+  throw queued
 }

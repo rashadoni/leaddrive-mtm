@@ -156,6 +156,67 @@ describe("durable Route Field route-command journal", () => {
     expect(attempted).toEqual([first.operationId])
   })
 
+  it("drops a refused START instead of parking it, so the route saved after it still leaves the phone", async () => {
+    // Zeytun, 2026-11-24: a double tap; the second START was refused as
+    // «already started», parked, and held back every route command for days.
+    await enqueueRouteCommand(createDraft)
+    const attempted: string[] = []
+    await expect(submitRouteCommand(startRoute, async (request) => {
+      attempted.push(request.command)
+      if (request.command === "START") {
+        throw Object.assign(new Error("Only planned routes may be started."), { code: "ROUTE_TRANSITION_INVALID", status: 409 })
+      }
+      return appliedResponse()
+    })).rejects.toMatchObject({ code: "ROUTE_TRANSITION_INVALID", status: 409 })
+    expect(attempted).toEqual(["CREATE_DRAFT", "START"])
+    expect(await allRouteCommandJournalEntries()).toEqual([])
+
+    // The next command is sent, not parked behind the refused START.
+    await enqueueRouteCommand({ command: "PUBLISH", routeId: "route-1", payload: { expectedVersion: 1 } })
+    await expect(flushRouteCommandJournal(async () => appliedResponse())).resolves.toMatchObject({ sent: 1 })
+    expect(await conflictRouteCommands()).toEqual([])
+  })
+
+  it("drops a START already parked as a conflict on the phone and sends what waited behind it", async () => {
+    const start = await enqueueRouteCommand(startRoute)
+    const draft = await enqueueRouteCommand(createDraft)
+    // What a phone running the previous version keeps: the START pinned.
+    const key = (await AsyncStorage.getAllKeys()).find((name) => name.includes("route-command-journal"))!
+    const stored = JSON.parse((await AsyncStorage.getItem(key))!)
+    await AsyncStorage.setItem(key, JSON.stringify(stored.map((item: { operationId: string }) => (
+      item.operationId === start.operationId
+        ? { ...item, status: "conflict", conflict: { code: "ROUTE_TRANSITION_INVALID", status: 409, recordedAt: 1 } }
+        : item
+    ))))
+    expect(await conflictRouteCommands()).toHaveLength(1)
+
+    const attempted: string[] = []
+    const result = await flushRouteCommandJournal(async (request) => {
+      attempted.push(request.operationId)
+      return appliedResponse()
+    })
+
+    expect(attempted).toEqual([draft.operationId])
+    expect(result).toMatchObject({ sent: 1, conflicted: 0 })
+    expect(result.blockedByConflict).toBeUndefined()
+    expect(await allRouteCommandJournalEntries()).toEqual([])
+  })
+
+  it("says the save is held by a refused command, not by the internet", async () => {
+    const parked = await enqueueRouteCommand({ command: "PUBLISH", routeId: "route-9", payload: { expectedVersion: 1 } })
+    await flushRouteCommandJournal(async () => {
+      throw Object.assign(new Error("version conflict"), { code: "ROUTE_VERSION_CONFLICT", status: 409 })
+    })
+    expect(await conflictRouteCommands()).toEqual([expect.objectContaining({ operationId: parked.operationId })])
+
+    const send = jest.fn(async () => appliedResponse())
+    await expect(submitRouteCommand(createDraft, send)).rejects.toMatchObject({
+      code: "MOBILE_ROUTE_COMMAND_QUEUED",
+      blockedByConflict: true,
+    })
+    expect(send).not.toHaveBeenCalled()
+  })
+
   it("defers unpinned authorization responses and preserves the legacy v1 outbox key", async () => {
     const legacyKey = "@mtm_sync_outbox_v1"
     const legacyValue = JSON.stringify([{ operationId: "legacy-op", entity: "visits" }])
