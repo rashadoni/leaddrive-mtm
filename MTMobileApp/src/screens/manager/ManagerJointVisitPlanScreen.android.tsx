@@ -26,6 +26,8 @@ import {
 } from "../../services/joint-visit-plan"
 import { formatLocalizedDate } from "../../lib/format-localized-date"
 import { fieldTheme, themed } from "../../theme/fieldTheme"
+import AgentSearchField, { AgentSearchNoMatch } from "../../components/AgentSearchField"
+import { filterAgentsByName } from "../../services/agent-search"
 
 type Agent = { id: string; name: string }
 
@@ -45,6 +47,7 @@ export default function ManagerJointVisitPlanScreen() {
   const headerTop = useHeaderTop()
   const [agents, setAgents] = useState<Agent[] | null>(null)
   const [agentId, setAgentId] = useState<string | null>(route.params?.agentId ?? null)
+  const [agentQuery, setAgentQuery] = useState("")
   const [date, setDate] = useState<string | null>(route.params?.date ?? null)
   const [day, setDay] = useState<PlanDay | null>(null)
   const [planWindow, setPlanWindow] = useState<{ from: string; to: string } | null>(null)
@@ -173,8 +176,11 @@ export default function ManagerJointVisitPlanScreen() {
           ) : agents.length === 0 ? (
             <Text style={styles.muted}>{t("jointVisit.pickEmpty")}</Text>
           ) : (
+            <>
+            {/* «Agent axtar…» (owner, 2026-12-02); the chosen agent stays whatever is typed. */}
+            <AgentSearchField value={agentQuery} onChangeText={setAgentQuery} testID="joint-plan-agent-search" compact />
             <View style={styles.chips} testID="joint-plan-agents">
-              {agents.map((row) => {
+              {filterAgentsByName(agents, agentQuery, (row) => row.name, { id: agentId, idOf: (row) => row.id }).map((row) => {
                 const chosen = row.id === agentId
                 return (
                   <Pressable
@@ -191,6 +197,8 @@ export default function ManagerJointVisitPlanScreen() {
                 )
               })}
             </View>
+            {filterAgentsByName(agents, agentQuery, (row) => row.name, { id: agentId, idOf: (row) => row.id }).length === 0 ? <AgentSearchNoMatch /> : null}
+            </>
           )}
 
           {agentId && planWindow ? (

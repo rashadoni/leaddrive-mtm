@@ -60,7 +60,8 @@ describe("the employee's day for the manager's card", () => {
       [3, "Fictional Med Centre", "NEXT"],
       [4, "Fictional Hospital", "PLANNED"],
     ])
-    expect(day.stops[0].visit).toEqual({ checkInAt: "2026-10-17T05:40:00.000Z", checkOutAt: "2026-10-17T05:58:00.000Z", minutes: 18 })
+    // Its id opens the visit screen (owner, 2026-12-02).
+    expect(day.stops[0].visit).toEqual({ id: "v1", checkInAt: "2026-10-17T05:40:00.000Z", checkOutAt: "2026-10-17T05:58:00.000Z", minutes: 18 })
     expect(day.stops[3].position).toBeNull()
     // A visit belonging to no point of the day's routes is not lost.
     expect(day.extraVisits).toEqual([{ id: "v2", label: "Fictional Kiosk", checkInAt: "2026-10-17T07:05:00.000Z", checkOutAt: "2026-10-17T07:20:00.000Z", minutes: 15 }])

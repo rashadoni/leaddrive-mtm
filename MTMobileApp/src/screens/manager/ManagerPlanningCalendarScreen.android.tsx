@@ -34,6 +34,8 @@ import NotificationBell from "../../components/NotificationBell"
 import LightScreenStatusBar from "../../components/LightScreenStatusBar"
 import GuideSpot from "../../components/guide/GuideSpot"
 import { fieldTheme, themed } from "../../theme/fieldTheme"
+import AgentSearchField, { AgentSearchNoMatch } from "../../components/AgentSearchField"
+import { filterAgentsByName } from "../../services/agent-search"
 import RouteRepeatSheet from "../week/RouteRepeatSheet"
 import { isExpandedTabletWidth, isTabletWidth, LAYOUT_TOUCH_TARGETS } from "../../theme/layoutBreakpoints"
 import { formatLocalizedDate } from "../../lib/format-localized-date"
@@ -234,6 +236,9 @@ export default function ManagerPlanningCalendarScreen() {
   // маршруты»; the picture was approved). Kept while the period changes.
   const [agentId, setAgentId] = useState<string | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
+  // «Agent axtar…» in the picker and over the team's week grid (owner, 2026-12-02).
+  const [pickerQuery, setPickerQuery] = useState("")
+  const [gridQuery, setGridQuery] = useState("")
   const window = useMemo(() => managerCalendarWindow(anchor, mode), [anchor, mode])
   const tablet = isTabletWidth(width)
   const expandedTablet = isExpandedTabletWidth(width)
@@ -291,6 +296,8 @@ export default function ManagerPlanningCalendarScreen() {
   }, [agentId, data, pickedAgent])
   const routes = useMemo(() => (pickedAgent ? allRoutes.filter((route) => route.agentId === pickedAgent.id) : allRoutes), [allRoutes, pickedAgent])
   const agents = useMemo(() => (pickedAgent ? [pickedAgent] : allAgents), [allAgents, pickedAgent])
+  const gridAgents = useMemo(() => filterAgentsByName(agents, gridQuery, (agent) => agent.name), [agents, gridQuery])
+  const pickerAgents = filterAgentsByName(allAgents, pickerQuery, (agent) => agent.name, { id: pickedAgent?.id, idOf: (agent) => agent.id })
   const routeCountByAgent = useMemo(() => {
     const counts = new Map<string, number>()
     allRoutes.forEach((route) => counts.set(route.agentId, (counts.get(route.agentId) ?? 0) + 1))
@@ -438,7 +445,11 @@ export default function ManagerPlanningCalendarScreen() {
                 onSelect={setSelectedDate}
               />
             ) : expandedTablet ? (
-              <WeekMatrix dates={dates} agents={agents} routes={routes} selectedDate={selectedDate} language={i18n.language} copy={copy} onSelect={setSelectedDate} />
+              <>
+                {pickedAgent ? null : <AgentSearchField value={gridQuery} onChangeText={setGridQuery} testID="planning-grid-agent-search" compact />}
+                <WeekMatrix dates={dates} agents={gridAgents} routes={routes} selectedDate={selectedDate} language={i18n.language} copy={copy} onSelect={setSelectedDate} />
+                {gridAgents.length === 0 && agents.length > 0 ? <AgentSearchNoMatch /> : null}
+              </>
             ) : (
               <WeekStrip dates={dates} routesByDate={routesByDate} selectedDate={selectedDate} today={today} language={i18n.language} onSelect={setSelectedDate} />
             )}
@@ -477,8 +488,11 @@ export default function ManagerPlanningCalendarScreen() {
           <Pressable style={[styles.sheet, tablet && styles.sheetTablet]} onPress={() => undefined} testID="planning-agent-sheet">
             <Text style={styles.sheetTitle}>{copy.pickerTitle}</Text>
             <Text style={styles.sheetHint}>{mode === "month" ? copy.pickerHintMonth : copy.pickerHintWeek}</Text>
-            <ScrollView style={styles.sheetList}>
-              {[{ id: null as string | null, name: copy.allAgents, count: allRoutes.length }, ...allAgents.map((agent) => ({ id: agent.id as string | null, name: agent.name, count: routeCountByAgent.get(agent.id) ?? 0 }))].map((option) => {
+            <View style={styles.sheetSearch}>
+              <AgentSearchField value={pickerQuery} onChangeText={setPickerQuery} testID="planning-agent-picker-search" compact />
+            </View>
+            <ScrollView style={styles.sheetList} keyboardShouldPersistTaps="handled">
+              {[{ id: null as string | null, name: copy.allAgents, count: allRoutes.length }, ...pickerAgents.map((agent) => ({ id: agent.id as string | null, name: agent.name, count: routeCountByAgent.get(agent.id) ?? 0 }))].map((option) => {
                 const selected = (option.id ?? null) === (pickedAgent?.id ?? null)
                 return (
                   <Pressable
@@ -486,7 +500,7 @@ export default function ManagerPlanningCalendarScreen() {
                     testID={`planning-agent-option-${option.id ?? "all"}`}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
-                    onPress={() => { setAgentId(option.id); setPickerOpen(false) }}
+                    onPress={() => { setAgentId(option.id); setPickerOpen(false); setPickerQuery("") }}
                     style={({ pressed }) => [styles.option, selected && styles.optionSelected, pressed && styles.pressed]}
                   >
                     <View style={styles.optionAvatar}>
@@ -498,6 +512,7 @@ export default function ManagerPlanningCalendarScreen() {
                   </Pressable>
                 )
               })}
+              {pickerAgents.length === 0 && allAgents.length > 0 ? <AgentSearchNoMatch testID="planning-agent-picker-no-match" /> : null}
             </ScrollView>
             <Pressable accessibilityRole="button" onPress={() => setPickerOpen(false)} style={({ pressed }) => [styles.sheetClose, pressed && styles.pressed]}>
               <Text style={styles.sheetCloseText}>{copy.close}</Text>
@@ -737,6 +752,7 @@ const styles = themed(() => StyleSheet.create({
   sheetTitle: { color: fieldTheme.color.ink, fontSize: 18, fontWeight: "900" },
   sheetHint: { color: fieldTheme.color.inkMuted, fontSize: 12, marginBottom: fieldTheme.space.sm },
   sheetList: { flexGrow: 0 },
+  sheetSearch: { marginBottom: fieldTheme.space.sm },
   option: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: fieldTheme.space.md, paddingHorizontal: fieldTheme.space.sm, borderRadius: fieldTheme.radius.md },
   optionSelected: { backgroundColor: fieldTheme.color.primarySoft },
   optionAvatar: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: fieldTheme.color.surfaceStrong },

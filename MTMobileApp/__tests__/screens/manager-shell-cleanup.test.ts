@@ -25,7 +25,7 @@ describe("the manager's shell keeps what a manager uses", () => {
     expect(workspace).toContain('<TodayTiles')
     for (const key of ["approvals", "visits", "atWork", "attention"]) expect(workspace).toContain(`key: "${key}"`)
     // The approvals tile counts the same queues the Təsdiqlər tab lists.
-    expect(workspace).toContain("Promise.all([managerApi.getTeam(), managerApi.getLocations(), approvalQueues(draftWindow).catch(() => null)])")
+    expect(workspace).toContain("Promise.all([managerApi.getTeam(), managerApi.getLocations(), approvalQueues(draftWindow).catch(() => null), teamVisitFeed()])")
     expect(workspace).toContain('onPress: () => navigation.navigate("Approvals" as never)')
     expect(workspace).toContain('navigation.navigate("PlanningBuilder", { initialDate: planningTodayKey(new Date(), timezone), initialHorizon: 1 })')
     // «Diqqət»: old or missing GPS, or a visit left open on an earlier day.
@@ -61,9 +61,20 @@ describe("the manager's shell keeps what a manager uses", () => {
     expect(managerBranch).toContain("<AttendanceLocationConsentCard />")
   })
 
-  it("İş günü: no tracking line, no location card before the company turns it on, no «Profil» — for the manager only", () => {
-    expect(navigator).toContain("const ManagerOwnWorkdayScreen = () => <AttendanceWorkdayScreen managerShell />")
-    expect(navigator).toContain("OwnWorkday: ManagerOwnWorkdayScreen,")
+  // Owner, 2026-12-02: «там есть обращение которое из модуля учёта который
+  // туда попал». The manager's «İş günü» tab and «Müraciətlərim» are gone
+  // from Route Field; the office shell keeps its own attendance tabs.
+  it("İş günü and Müraciətlərim are not in the manager's shell any more", () => {
+    expect(navigator).not.toContain("ManagerOwnWorkdayScreen")
+    expect(navigator).not.toContain("OwnWorkday: ")
+    const managerBlock = navigator.slice(navigator.indexOf("{managerShell ? ("), navigator.indexOf(") : hasServer ? ("))
+    for (const screen of ["OwnRequests", "OwnExplanations", "OwnInbox", "OwnProfile"]) expect(managerBlock).not.toContain(`name="${screen}"`)
+    // The office employee's tabs stay as they were.
+    expect(navigator).toContain('<Tab.Screen name="OwnWorkday" component={withFieldColorScheme(AttendanceWorkdayScreen)}')
+    expect(navigator).toContain('{requests && <Tab.Screen name="OwnRequests" component={withFieldColorScheme(AttendanceRequestsScreen)}')
+  })
+
+  it("İş günü in the office shell: no tracking line, no location card before the company turns it on, no «Profil» for a manager", () => {
     expect(workday).toContain('{managerShell ? null : <Text style={styles.muted}>{t("officeAttendance.noTracking")}</Text>}')
     expect(workday).toContain("<AttendanceLocationConsentCard hideUntilEnabled={managerShell} />")
     expect(workday).toContain('{managerShell ? null : <Pressable accessibilityRole="button" style={[styles.button, styles.secondary]} onPress={() => navigation.navigate("OwnProfile")}>')

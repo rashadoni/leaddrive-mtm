@@ -9,9 +9,11 @@ import { isExpandedTabletWidth, isTabletWidth } from "../../theme/layoutBreakpoi
 import { CARTO_TILE_WEBVIEW_ORIGINS } from "../maps/carto-tiles"
 import { api } from "../../services/api"
 import { useBootstrapStore } from "../../store/bootstrap"
+import { formatGpsPointTime } from "../../services/gps-history"
 import {
   buildManagerLiveMapDocument,
   buildManagerLiveMapModel,
+  managerPinLabel,
   resolveManagerLiveMapSelection,
   type ManagerLiveMapDocumentMarker,
   type ManagerLiveMapMarker,
@@ -23,6 +25,15 @@ interface ManagerLiveMapProps {
   rows: ManagerLiveMapRow[]
   loading: boolean
   loadError: boolean
+  /**
+   * «Komanda» → «Xəritə» (owner, 2026-12-02): the tapped employee is shown
+   * by the screen in a card under the map, so the map's own popup stays shut.
+   */
+  onSelectAgent?: (agentId: string | null) => void
+  /** The card the screen shows; null when it closed it — the pin is let go. */
+  selectedAgentId?: string | null
+  /** At the top of «Xəritə»: the map without its heading copy. */
+  compact?: boolean
 }
 
 function evidenceAgeLabel(ageMs: number | null, t: any): string {
@@ -56,7 +67,7 @@ function markerStatusLabel(marker: ManagerLiveMapMarker, t: any): string {
   return `${location} · ${t("managerShell.gpsDelayed", { defaultValue: "GPS is delayed" })} · ${presence}`
 }
 
-export default function ManagerLiveMap({ rows, loading, loadError }: ManagerLiveMapProps) {
+export default function ManagerLiveMap({ rows, loading, loadError, onSelectAgent, selectedAgentId, compact = false }: ManagerLiveMapProps) {
   const { t, i18n } = useTranslation()
   const { width } = useWindowDimensions()
   const tablet = isTabletWidth(width)
@@ -67,6 +78,8 @@ export default function ManagerLiveMap({ rows, loading, loadError }: ManagerLive
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
   const tileApiKey = useBootstrapStore((state) => state.data?.maps?.cartoBasemapsApiKey ?? null)
+  const timezone = useBootstrapStore((state) => state.data?.timezone)
+  const nativeCard = onSelectAgent != null
   const documentMarkers = useMemo<ManagerLiveMapDocumentMarker[]>(() => model.markers.map((marker) => ({
     ...marker,
     statusLabel: markerStatusLabel(marker, t),
@@ -75,19 +88,20 @@ export default function ManagerLiveMap({ rows, loading, loadError }: ManagerLive
       ? [t(`managerShell.movement${marker.movement.mode}`), marker.movement.course != null ? t(`managerShell.compass${compassPoint(marker.movement.course)}`) : null]
           .filter(Boolean).join(" · ")
       : "",
-  })), [model.markers, t])
+    pinLabel: managerPinLabel(marker, (iso) => formatGpsPointTime(iso, i18n.language, timezone)),
+  })), [i18n.language, model.markers, t, timezone])
 
   const mapDocument = useMemo(() => buildManagerLiveMapDocument(documentMarkers, {
     languageCode: i18n.language,
     accessibilityLabel: t("managerShell.liveMapAccessibility", { defaultValue: "Team location overview" }),
-    tapHint: t("managerShell.liveMapTapHint", { defaultValue: "Tap a marker to see its employee and evidence age." }),
+    tapHint: nativeCard ? t("teamVisits.mapHint") : t("managerShell.liveMapTapHint", { defaultValue: "Tap a marker to see its employee and evidence age." }),
     zoomIn: t("managerShell.liveMapZoomIn", { defaultValue: "Zoom in" }),
     zoomOut: t("managerShell.liveMapZoomOut", { defaultValue: "Zoom out" }),
     fit: t("managerShell.liveMapFit", { defaultValue: "Show all employees" }),
     mapLoading: t("managerShell.liveMapLoading", { defaultValue: "Loading map…" }),
     mapUnavailable: t("managerShell.liveMapTilesUnavailable", { defaultValue: "Map tiles are unavailable. Server GPS markers remain visible." }),
     mapAttribution: t("managerShell.liveMapAttribution", { defaultValue: "© OpenStreetMap · © CARTO" }),
-  }, { apiKey: tileApiKey }), [documentMarkers, i18n.language, t, tileApiKey])
+  }, { apiKey: tileApiKey }, { nativeCard }), [documentMarkers, i18n.language, nativeCard, t, tileApiKey])
   const tileOrigin = tileApiKey ? api.serverOrigin() : null
   const webViewSource = useMemo(
     () => ({ html: mapDocument, baseUrl: tileOrigin ? `${tileOrigin}/` : "about:blank" }),
@@ -103,11 +117,29 @@ export default function ManagerLiveMap({ rows, loading, loadError }: ManagerLive
     setSelectedId((current) => resolveManagerLiveMapSelection(model.markers, current))
   }, [mapDocument, model.markers])
 
+  // The screen hears whom the manager tapped, and when that pin left the map.
+  const onSelectAgentRef = useRef(onSelectAgent)
+  onSelectAgentRef.current = onSelectAgent
+  useEffect(() => { onSelectAgentRef.current?.(selectedId) }, [selectedId])
+
+  // The screen closed its card: let the pin go too. Only a card that was
+  // open and then closed counts — not the screen still catching up with a tap.
+  const shownCard = useRef(selectedAgentId)
+  useEffect(() => {
+    const before = shownCard.current
+    shownCard.current = selectedAgentId
+    if (!before || selectedAgentId !== null) return
+    setSelectedId(null)
+    webViewRef.current?.injectJavaScript("window.__clearManagerMarker && window.__clearManagerMarker(); true;")
+  }, [selectedAgentId])
+
   const onMessage = useCallback((event: { nativeEvent: { data: string } }) => {
     try {
       const payload = JSON.parse(event.nativeEvent.data)
       if (payload?.type === "marker" && typeof payload.id === "string") {
         setSelectedId(payload.id)
+        // The same pin tapped again after its card was closed opens it again.
+        onSelectAgentRef.current?.(payload.id)
       }
     } catch {
       // Ignore malformed WebView messages. They are not location evidence.
@@ -126,14 +158,18 @@ export default function ManagerLiveMap({ rows, loading, loadError }: ManagerLive
   return (
     <View style={styles.section}>
       <View style={[styles.heading, tablet && styles.headingTablet]}>
-        <View style={styles.headingIcon}>
-          <Icon name="map" size={23} color={fieldTheme.color.primaryStrong} />
-        </View>
-        <View style={styles.headingCopy}>
-          <Text style={styles.eyebrow}>{t("managerShell.liveMapEyebrow", { defaultValue: "One team · one view" })}</Text>
-          <Text style={styles.title}>{t("managerShell.liveMapTitle", { defaultValue: "Live team map" })}</Text>
-          <Text style={styles.body}>{t("managerShell.liveMapBody", { defaultValue: "Only server-accepted employee coordinates are shown. Green is current; every other marker is explicitly last known." })}</Text>
-        </View>
+        {compact ? null : (
+          <>
+            <View style={styles.headingIcon}>
+              <Icon name="map" size={23} color={fieldTheme.color.primaryStrong} />
+            </View>
+            <View style={styles.headingCopy}>
+              <Text style={styles.eyebrow}>{t("managerShell.liveMapEyebrow", { defaultValue: "One team · one view" })}</Text>
+              <Text style={styles.title}>{t("managerShell.liveMapTitle", { defaultValue: "Live team map" })}</Text>
+              <Text style={styles.body}>{t("managerShell.liveMapBody", { defaultValue: "Only server-accepted employee coordinates are shown. Green is current; every other marker is explicitly last known." })}</Text>
+            </View>
+          </>
+        )}
         <View style={[styles.counts, tablet && styles.countsTablet]}>
           <MapCount color={fieldTheme.color.success} value={model.currentCount} label={t("managerShell.liveMapCurrent", { defaultValue: "Current" })} />
           <MapCount color={fieldTheme.color.blue} value={model.lastKnownCount} label={t("managerShell.liveMapLastKnown", { defaultValue: "Last known" })} />

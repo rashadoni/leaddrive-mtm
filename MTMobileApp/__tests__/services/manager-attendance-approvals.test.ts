@@ -108,15 +108,20 @@ describe("Personnel requests in the manager's approvals", () => {
     }
   })
 
-  it("is on the approvals screen: counted, decided with its version, and never rejected without a reason", () => {
+  // Owner, 2026-12-02 (Route Field mockup, «Təsdiqlər»): «Əməkdaş sorğuları»
+  // and «HR sorğuları» are not decided in Route Field — they live in
+  // LeadDrive Time and in the CRM. The reading and the decision call stay for
+  // those apps; the manager's approvals screen neither lists nor counts them.
+  it("is not on the Route Field approvals screen, and not in its count", () => {
     const screen = fs.readFileSync(path.resolve(__dirname, "../../src/screens/manager/ManagerWorkspaceScreen.android.tsx"), "utf8")
     expect(ATTENDANCE_REJECT_NOTE_MIN).toBe(3)
-    expect(screen).toContain("setAttendance(toAttendanceApprovals(response.approvals.data))")
-    expect(screen).toContain("+ doctorItems.length + attendanceItems.length")
-    expect(screen).toContain("await managerApi.attendanceDecision(item.id, decision, item.version, note)")
-    expect(screen).toContain('if (decision === "REJECTED" && (note?.trim().length ?? 0) < ATTENDANCE_REJECT_NOTE_MIN) {')
-    expect(screen).toContain('onReject={(id) => setRejectTarget({ kind: "attendance", id })}')
-    // The Workforce section stays as it was.
-    expect(screen).toContain('<ApprovalSection title={t("managerShell.approvalsHrm")} items={approvals.hrm}')
+    expect(screen).not.toContain("toAttendanceApprovals")
+    expect(screen).not.toContain("attendanceDecision")
+    expect(screen).not.toContain('t("managerShell.approvalsAttendance")')
+    expect(screen).not.toContain('t("managerShell.approvalsHrm")')
+    expect(screen).not.toContain("hrmDecision")
+    expect(screen).not.toContain("approvals?.total")
+    expect(screen).toContain("const fieldQueues = (approvals?.routeChanges.length ?? 0) + (approvals?.customers.length ?? 0) + (approvals?.contactChanges.length ?? 0)")
+    expect(screen).toContain("const approvalsTotal = fieldQueues + draftItems.length + doctorItems.length")
   })
 })

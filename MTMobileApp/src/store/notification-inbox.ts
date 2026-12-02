@@ -9,7 +9,6 @@ import { useBootstrapStore } from "./bootstrap"
 import { useWorkdayStore } from "./workday"
 import { mainShell } from "../navigation/role-tabs"
 import { hasOfficeAttendanceAccess } from "../services/attendance-access"
-import { agentMayAttendanceRequests } from "../lib/agent-permissions"
 import { offlineScopeKey } from "../services/offline-scope"
 import { toDoctorCreateRequestItem } from "../services/doctor-create-requests"
 import { attendanceKindLabel, attendancePeriod, toAttendanceApprovals, toDoctorRequestApprovals } from "../services/manager-approvals"
@@ -103,13 +102,9 @@ function currentContext(): InboxContext | null {
     return { scope, shell: "field", selfId: agent.id, attendanceRequests: false, ownWorkday: false }
   }
   if (shell.kind === "manager") {
-    return {
-      scope,
-      shell: "manager",
-      selfId: agent.id,
-      attendanceRequests: office && agentMayAttendanceRequests(data?.policies),
-      ownWorkday: office,
-    }
+    // The manager's shell has no «İş günü» and no «Müraciətlərim» any more
+    // (owner, 2026-12-02): no line opens screens it does not have.
+    return { scope, shell: "manager", selfId: agent.id, attendanceRequests: false, ownWorkday: false }
   }
   return null
 }
