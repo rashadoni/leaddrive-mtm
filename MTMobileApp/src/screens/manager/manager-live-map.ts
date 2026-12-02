@@ -57,6 +57,32 @@ export interface ManagerLiveMapDocumentMarker extends ManagerLiveMapMarker {
   ageLabel: string
   /** «на машине · на север»; empty without a movement. */
   movementLabel?: string
+  /**
+   * The words over the pin (owner, 2026-12-02, mockup screen 2): his first
+   * name, and the time of the point when it is not a current one —
+   * «Ceyhun», «Elnur · 10:53». Empty: no label.
+   */
+  pinLabel?: string
+}
+
+export interface ManagerLiveMapDocumentOptions {
+  /**
+   * The screen shows the tapped employee in a card of its own under the map:
+   * the map's popup would name him a second time (owner, 2026-10-17: «два
+   * раза агента список выходит»).
+   */
+  nativeCard?: boolean
+}
+
+/** «Ceyhun» for a current point, «Elnur · 10:53» for an older one. */
+export function managerPinLabel(
+  marker: Pick<ManagerLiveMapMarker, "name" | "status" | "recordedAt">,
+  clock: (iso: string) => string,
+): string {
+  const first = marker.name.trim().split(/\s+/).filter(Boolean)[0] ?? ""
+  if (!first) return ""
+  if (marker.status === "CURRENT" || !marker.recordedAt) return first
+  return `${first} · ${clock(marker.recordedAt)}`
 }
 
 export interface ManagerLiveMapDocumentLabels {
@@ -170,6 +196,7 @@ export function buildManagerLiveMapDocument(
   markers: ManagerLiveMapDocumentMarker[],
   labels: ManagerLiveMapDocumentLabels,
   tiles: CartoTileOptions = {},
+  options: ManagerLiveMapDocumentOptions = {},
 ): string {
   const safeMarkers = markers.map((marker) => ({
     id: marker.id,
@@ -181,6 +208,7 @@ export function buildManagerLiveMapDocument(
     statusLabel: marker.statusLabel,
     ageLabel: marker.ageLabel,
     movementLabel: marker.movementLabel ?? "",
+    pinLabel: marker.pinLabel ?? "",
     mode: marker.movement?.mode ?? null,
     course: marker.movement?.course ?? null,
   }))
@@ -263,6 +291,29 @@ export function buildManagerLiveMapDocument(
       pointer-events: none;
       overflow: visible;
     }
+    /* His first name over the pin; a point that is not current has its time. */
+    .marker-label {
+      position: absolute;
+      left: 50%;
+      bottom: 44px;
+      max-width: 150px;
+      padding: 2px 7px;
+      overflow: hidden;
+      border: 1.5px solid #2e73d2;
+      border-radius: 9px;
+      background: rgba(251,253,252,.97);
+      color: #13231f;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 15px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      transform: translateX(-50%);
+      box-shadow: 0 1px 4px rgba(19,35,31,.18);
+    }
+    .marker[data-status="CURRENT"] .marker-label { border-color: #1c7a50; }
+    .marker[data-status="STALE"] .marker-label { border-color: #8b5a00; }
+    .marker[data-selected="true"] .marker-label { background: #055342; border-color: #055342; color: #fbfdfc; }
     .marker[data-selected="true"] .marker-pin {
       outline: 3px solid rgba(19,35,31,.32);
       outline-offset: 3px;
@@ -348,6 +399,7 @@ export function buildManagerLiveMapDocument(
       var worldUnit = 256;
       var zoomOverride = null;
       var selectedId = null;
+      var nativeCard = ${options.nativeCard ? "true" : "false"};
 
       function post(message) {
         if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
@@ -402,7 +454,7 @@ export function buildManagerLiveMapDocument(
         var popup = document.getElementById("popup");
         document.getElementById("popup-name").textContent = marker.name;
         document.getElementById("popup-meta").textContent = marker.statusLabel + (marker.movementLabel ? " · " + marker.movementLabel : "") + " · " + marker.ageLabel;
-        popup.hidden = false;
+        popup.hidden = nativeCard;
         Array.prototype.forEach.call(document.querySelectorAll(".marker"), function (button) {
           var selected = button.getAttribute("data-id") === selectedId;
           button.setAttribute("data-selected", selected ? "true" : "false");
@@ -414,6 +466,16 @@ export function buildManagerLiveMapDocument(
       window.__selectManagerMarker = function (id) {
         var marker = markers.find(function (item) { return item.id === id; });
         if (marker) selectMarker(marker);
+      };
+
+      // The screen closed its card: the pin is not chosen any more.
+      window.__clearManagerMarker = function () {
+        selectedId = null;
+        document.getElementById("popup").hidden = true;
+        Array.prototype.forEach.call(document.querySelectorAll(".marker"), function (button) {
+          button.setAttribute("data-selected", "false");
+          button.setAttribute("aria-pressed", "false");
+        });
       };
 
       function render() {
@@ -469,6 +531,12 @@ export function buildManagerLiveMapDocument(
             button.appendChild(arrow);
           }
           button.appendChild(pin);
+          if (marker.pinLabel) {
+            var label = document.createElement("span");
+            label.className = "marker-label";
+            label.textContent = marker.pinLabel;
+            button.appendChild(label);
+          }
           if (marker.mode && modeIcons[marker.mode]) {
             var badge = document.createElement("span");
             badge.className = "marker-mode";

@@ -35,6 +35,21 @@ export const managerApi = {
     return api.requestLegacy(`/location-history?${query.toString()}`, { signal }, 30_000)
   },
 
+  /**
+   * The day's visits of the manager's line, the open ones first (leaddrive-v2
+   * #1869; src/services/manager-visits.ts). Without a date: today, company
+   * time. An older server answers 404.
+   */
+  getTeamVisits(date?: string, signal?: AbortSignal) {
+    const qs = date ? `?date=${encodeURIComponent(date)}` : ""
+    return api.requestLegacy(`/mobile/manager/visits${qs}`, { signal })
+  },
+
+  /** One visit of his line in detail; 404 MTM_VISIT_NOT_FOUND outside it. */
+  getTeamVisit(visitId: string, signal?: AbortSignal) {
+    return api.requestLegacy(`/mobile/manager/visits/${encodeURIComponent(visitId)}`, { signal })
+  },
+
   getPlanning(date?: string, signal?: AbortSignal) {
     const qs = date ? `?date=${encodeURIComponent(date)}` : ""
     return api.requestLegacy(`/mobile/manager/planning${qs}`, { signal })

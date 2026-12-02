@@ -28,12 +28,6 @@ import { useBootstrapStore } from "../../store/bootstrap"
 import { contactTransferAvailable } from "../../lib/field-contacts-policy"
 import { planningTodayKey, toPlanningRoutes, type PlanningRoute } from "../../services/manager-planning"
 import {
-  ATTENDANCE_REJECT_NOTE_MIN,
-  attendanceDecisionRefusal,
-  attendanceKindLabel,
-  attendancePeriod,
-  toAttendanceApprovals,
-  type AttendanceApproval,
   doctorDecisionRefusal,
   routeDraftsAwaitingPublish,
   routeDraftWindow,
@@ -58,18 +52,28 @@ import {
 } from "../../services/manager-location-truth"
 import { useAutoRefresh } from "../../hooks/useAutoRefresh"
 import ManagerPlanningWorkspace from "./ManagerPlanningWorkspace.android"
+import ApprovalPlaceCard from "./ApprovalPlaceCard"
 import ManagerLiveMap from "./ManagerLiveMap.android"
 import ManagerJointVisitEntry from "./ManagerJointVisitEntry.android"
 import { DAY_TRACK_TONES, DayTrack, DayTrackFooter, DayTrackRibbon, TRACK_COLORS } from "../../components/DayTrack"
 import { agentDayCard, agentInitials } from "./agent-day-card"
 import { DayRing } from "../../components/DayRing"
+import AgentSearchField, { AgentSearchNoMatch } from "../../components/AgentSearchField"
+import { filterAgentsByName } from "../../services/agent-search"
+import { feedMissingOnServer, toManagerVisitFeed, type ManagerVisitFeed, type ManagerVisitHead } from "../../services/manager-visits"
+import { MapAgentCard, TeamVisitFeed } from "./ManagerTeamVisits.android"
 import { readDayTime } from "../../components/day-ring"
 import { DAY_STRIP_MOVEMENT_ICON } from "../../components/day-line"
 
 export type ManagerWorkspaceKind = "team" | "planning" | "approvals"
 
-/** Which approval queue a decision targets — each hits its own decision endpoint. */
-type ApprovalKind = "hrm" | "routeChange" | "customer" | "contactChange" | "doctorRequest" | "attendance"
+/**
+ * Which approval queue a decision targets — each hits its own decision endpoint.
+ * Personnel and HR requests are not decided here (owner, 2026-12-02: «там
+ * есть обращение которое из модуля учёта который туда попал»): they live in
+ * LeadDrive Time and in the CRM.
+ */
+type ApprovalKind = "routeChange" | "customer" | "contactChange" | "doctorRequest"
 
 const SCREEN_META: Record<
   ManagerWorkspaceKind,
@@ -124,7 +128,11 @@ function ManagerReadWorkspace({ kind, contactTransfer }: { kind: ManagerWorkspac
   const [approvals, setApprovals] = useState<ManagerApprovals | null>(null)
   const [routeDrafts, setRouteDrafts] = useState<RouteDraftApproval[]>([])
   const [doctorRequests, setDoctorRequests] = useState<DoctorRequestApproval[]>([])
-  const [attendance, setAttendance] = useState<AttendanceApproval[]>([])
+  // «Bu gün · vizitlər»: null while the server has none (before leaddrive-v2 #1869).
+  const [feed, setFeed] = useState<ManagerVisitFeed | null>(null)
+  const [agentQuery, setAgentQuery] = useState("")
+  const [teamView, setTeamView] = useState<"list" | "map">("list")
+  const [mapAgentId, setMapAgentId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [loadError, setLoadError] = useState(false)
@@ -147,7 +155,7 @@ function ManagerReadWorkspace({ kind, contactTransfer }: { kind: ManagerWorkspac
     // «Komanda» reads the approval queues too: «Təsdiq gözləyir» counts them.
     // A queue the manager may not read answers as empty, not as an error.
     const request = kind === "team"
-      ? Promise.all([managerApi.getTeam(), managerApi.getLocations(), approvalQueues(draftWindow).catch(() => null)])
+      ? Promise.all([managerApi.getTeam(), managerApi.getLocations(), approvalQueues(draftWindow).catch(() => null), teamVisitFeed()])
       : kind === "planning"
         ? managerApi.getPlanning()
         : approvalQueues(draftWindow)
@@ -158,21 +166,18 @@ function ManagerReadWorkspace({ kind, contactTransfer }: { kind: ManagerWorkspac
         setTeam(Array.isArray(response?.[0]?.data?.agents) ? response[0].data.agents : [])
         setLocations(normalizeManagerLocations(response?.[1]?.data?.locations))
         const queues = response?.[2]
-        if (queues?.approvals) {
-          setApprovals(toApprovals(queues.approvals.data))
-          setAttendance(toAttendanceApprovals(queues.approvals.data))
-        }
+        if (queues?.approvals) setApprovals(toApprovals(queues.approvals.data))
         if (queues?.drafts) setRouteDrafts(routeDraftsAwaitingPublish(queues.drafts.data, today))
         if (queues?.doctors) setDoctorRequests(toDoctorRequestApprovals(queues.doctors.data))
+        const visits = response?.[3]
+        if (visits?.missing) setFeed(null)
+        else if (visits?.feed) setFeed(visits.feed)
       } else if (kind === "planning") {
         setPlanning(toPlanningRoutes(response?.data))
       } else {
         // Each queue answers for itself: a manager the server lets publish
         // routes but not decide doctors still sees his drafts.
-        if (response.approvals) {
-          setApprovals(toApprovals(response.approvals.data))
-          setAttendance(toAttendanceApprovals(response.approvals.data))
-        }
+        if (response.approvals) setApprovals(toApprovals(response.approvals.data))
         if (response.drafts) setRouteDrafts(routeDraftsAwaitingPublish(response.drafts.data, today))
         if (response.doctors) setDoctorRequests(toDoctorRequestApprovals(response.doctors.data))
       }
@@ -199,26 +204,33 @@ function ManagerReadWorkspace({ kind, contactTransfer }: { kind: ManagerWorkspac
   // The people the manager looks after — not the manager. The server's team
   // includes the viewer's own card; on the phone the owner read it as a bug
   // (2026-10-17: «менеджер сам себя видит, открывается у него карточка»).
-  // His own day is the «İş günü» tab, his position the share button above.
+  // His position is the share button in «Daha çox»; his own working day is
+  // not in Route Field (owner, 2026-12-02).
   const teamRows = useMemo(() => {
     return team
       .filter((agent) => !viewerId || agent.id !== viewerId)
       .map((agent) => ({ agent, truth: managerAgentTruth(agent, locations, observedAt) }))
   }, [locations, observedAt, team, viewerId])
 
+  // «Agent axtar…»: the team list, the map and the day's visits answer the same query.
+  const shownRows = useMemo(() => filterAgentsByName(teamRows, agentQuery, (row) => row.agent.name), [agentQuery, teamRows])
+  const mapRow = mapAgentId ? shownRows.find((row) => row.agent.id === mapAgentId) ?? null : null
+  const openEmployee = ({ agent, truth }: { agent: ManagerTeamAgent; truth: ManagerAgentTruth }) => (
+    navigation.navigate("ManagerEmployee", { agentId: agent.id, name: agent.name, isOnline: truth.isOnline, pushReady: agent.pushReady })
+  )
+  const openVisit = (visit: ManagerVisitHead) => navigation.navigate("ManagerVisit", { visitId: visit.id })
+
   const decide = async (queue: ApprovalKind, id: string, decision: "APPROVED" | "REJECTED", note?: string) => {
     if (busyId) return
     setBusyId(id)
     try {
-      const res = queue === "hrm"
-        ? await managerApi.hrmDecision(id, decision, note)
-        : queue === "routeChange"
-          ? await managerApi.routeChangeDecision(id, decision, note)
-          : queue === "customer"
-            ? await managerApi.customerCreateDecision(id, decision, note)
-            : queue === "doctorRequest"
-              ? await managerApi.contactCreateDecision(id, decision, note)
-              : await managerApi.contactChangeDecision(id, decision, note || (decision === "APPROVED" ? t("managerShell.contactChangeApprovedNote") : t("managerShell.contactChangeRejectedNote")))
+      const res = queue === "routeChange"
+        ? await managerApi.routeChangeDecision(id, decision, note)
+        : queue === "customer"
+          ? await managerApi.customerCreateDecision(id, decision, note)
+          : queue === "doctorRequest"
+            ? await managerApi.contactCreateDecision(id, decision, note)
+            : await managerApi.contactChangeDecision(id, decision, note || (decision === "APPROVED" ? t("managerShell.contactChangeApprovedNote") : t("managerShell.contactChangeRejectedNote")))
       if (res?.success) {
         setToast({ visible: true, type: "success", title: t(decision === "APPROVED" ? "managerShell.approved" : "managerShell.rejected") })
         reload("silent")
@@ -232,35 +244,6 @@ function ManagerReadWorkspace({ kind, contactTransfer }: { kind: ManagerWorkspac
       } else {
         setToast({ visible: true, type: "error", title: t("common.error") })
       }
-    } finally {
-      setBusyId(null)
-    }
-  }
-
-  /**
-   * An employee's Personnel request. The decision carries the version the
-   * manager saw: a request changed meanwhile is refused, said in words, and
-   * the list reloads. A rejection must give a reason; the server takes none
-   * shorter than three letters, so the app asks again instead of sending it.
-   */
-  const decideAttendance = async (item: AttendanceApproval, decision: "APPROVED" | "REJECTED", note?: string) => {
-    if (busyId) return
-    if (decision === "REJECTED" && (note?.trim().length ?? 0) < ATTENDANCE_REJECT_NOTE_MIN) {
-      setToast({ visible: true, type: "error", title: t("managerShell.attendanceReasonRequired") })
-      return
-    }
-    setBusyId(item.id)
-    try {
-      const res = await managerApi.attendanceDecision(item.id, decision, item.version, note)
-      if (res?.success) {
-        setToast({ visible: true, type: "success", title: t(decision === "APPROVED" ? "managerShell.approved" : "managerShell.rejected") })
-        reload("silent")
-      }
-    } catch (e: any) {
-      if (e?.message === "SESSION_EXPIRED") return
-      const refusal = attendanceDecisionRefusal(e)
-      setToast({ visible: true, type: "error", title: t(refusal.key) })
-      if (refusal.reload) reload("silent")
     } finally {
       setBusyId(null)
     }
@@ -297,21 +280,16 @@ function ManagerReadWorkspace({ kind, contactTransfer }: { kind: ManagerWorkspac
     primary: [request.displayName, request.specialtyName].filter(Boolean).join(" · "),
     details: [request.clinicName, request.address, request.phone].filter(Boolean).join(" · ") || undefined,
     reason: request.notes,
+    // Where the doctor works and how far the agent was (owner 2026-12-02): drawn by ApprovalPlaceCard.
+    ...(request.move ? { move: request.move, submittedAt: request.submittedAt } : {}),
   }))
-  const attendanceItems: ApprovalItem[] = attendance.map((item) => ({
-    id: item.id,
-    agentName: [item.employeeName, item.teamName].filter(Boolean).join(" · "),
-    primary: attendanceKindLabel(item, i18n.language, t),
-    details: attendancePeriod(item, (day) => formatLocalizedDate(day, i18n.language, { day: "numeric", month: "long", timeZone: "UTC" }) || day),
-    reason: item.reason,
-  }))
-  const approvalsTotal = (approvals?.total ?? 0) + draftItems.length + doctorItems.length + attendanceItems.length
+  // What the Route Field manager decides: the HR queue the server still lists is not his here.
+  const fieldQueues = (approvals?.routeChanges.length ?? 0) + (approvals?.customers.length ?? 0) + (approvals?.contactChanges.length ?? 0)
+  const approvalsTotal = fieldQueues + draftItems.length + doctorItems.length
   // The first-run guide points at the first card of the first queue on screen.
   const guideQueue = ([
     ["drafts", draftItems.length],
     ["doctors", doctorItems.length],
-    ["attendance", attendanceItems.length],
-    ["hrm", approvals?.hrm.length ?? 0],
     ["routeChanges", approvals?.routeChanges.length ?? 0],
     ["customers", approvals?.customers.length ?? 0],
     ["contactChanges", approvals?.contactChanges.length ?? 0],
@@ -321,7 +299,10 @@ function ManagerReadWorkspace({ kind, contactTransfer }: { kind: ManagerWorkspac
   // memo of the tab bar and «share my location» stood. A tile opens the tab
   // it counts, or scrolls to the team list under the map.
   const shellTabs: string[] = (navigation.getState()?.routeNames as string[] | undefined) ?? []
-  const showTeamList = () => scrollRef.current?.scrollTo({ y: Math.max(0, teamListY.current - fieldTheme.space.md), animated: true })
+  const showTeamList = () => {
+    setTeamView("list")
+    scrollRef.current?.scrollTo({ y: Math.max(0, teamListY.current - fieldTheme.space.md), animated: true })
+  }
   const visitsPlanned = teamRows.reduce((sum, { agent }) => sum + (agent.routeToday?.planned ?? 0), 0)
   const visitsDone = teamRows.reduce((sum, { agent }) => sum + (agent.routeToday?.visited ?? 0), 0)
   const atWork = teamRows.filter(({ agent }) => agent.workday?.status === "STARTED" || agent.workday?.status === "PAUSED").length
@@ -453,35 +434,91 @@ function ManagerReadWorkspace({ kind, contactTransfer }: { kind: ManagerWorkspac
                 </View>
               </View>
             )}
-            {/* The team, each with the line of his day, comes before the map
-                (owner-approved mockup, 2026-10-18): it was a 360 dp map and a
-                scroll away. */}
+            {/* «Agent axtar…» and «Siyahı / Xəritə» (owner-approved mockup,
+                2026-12-02): the search narrows the day's visits, the team and
+                the map at once; the map stands at the top of its own view
+                instead of a scroll under the list. */}
             {teamRows.length > 0 ? (
-              <View style={styles.teamSection}>
-              <Text style={styles.teamNowTitle}>{t("managerShell.teamNow")}</Text>
-              <View style={[styles.teamList, expandedTablet && styles.teamListTablet]} onLayout={(event) => { teamListY.current = event.nativeEvent.layout.y }}>
-                {teamRows.map(({ agent, truth }) => (
-                  <AgentTruthCard
-                    key={agent.id}
-                    agent={agent}
-                    truth={truth}
-                    t={t}
-                    language={i18n.language}
-                    tablet={expandedTablet}
-                    onOpen={() => navigation.navigate("ManagerEmployee", { agentId: agent.id, name: agent.name, isOnline: truth.isOnline, pushReady: agent.pushReady })}
+              <View style={styles.teamControls}>
+                <AgentSearchField value={agentQuery} onChangeText={setAgentQuery} testID="manager-agent-search" />
+                <View style={styles.viewSwitch} accessibilityRole="tablist">
+                  {(["list", "map"] as const).map((view) => (
+                    <Pressable
+                      key={view}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: teamView === view }}
+                      testID={`manager-team-view-${view}`}
+                      onPress={() => setTeamView(view)}
+                      style={({ pressed }) => [styles.viewOption, teamView === view && styles.viewOptionOn, pressed && styles.buttonPressed]}
+                    >
+                      <Text style={[styles.viewOptionText, teamView === view && styles.viewOptionTextOn]}>
+                        {t(view === "list" ? "teamVisits.viewList" : "teamVisits.viewMap")}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+            {teamView === "map" && teamRows.length > 0 ? (
+              <>
+                {shownRows.length === 0 ? <AgentSearchNoMatch testID="manager-map-no-match" /> : (
+                  <ManagerLiveMap
+                    rows={shownRows}
+                    loading={loading}
+                    loadError={loadError}
+                    compact
+                    onSelectAgent={setMapAgentId}
+                    selectedAgentId={mapAgentId}
                   />
-                ))}
-              </View>
-              </View>
+                )}
+                {mapRow ? (
+                  <MapAgentCard
+                    agent={mapRow.agent}
+                    truth={mapRow.truth}
+                    feed={feed}
+                    timezone={feed?.timezone ?? timezone}
+                    onOpenDay={() => openEmployee(mapRow)}
+                    onWrite={() => navigation.navigate("ManagerTeamMessage", { agentId: mapRow.agent.id })}
+                    onOpenVisit={openVisit}
+                    onClose={() => setMapAgentId(null)}
+                  />
+                ) : null}
+              </>
             ) : (
-              <StatusPanel
-                icon={loadError ? "cloud-offline-outline" : "people-outline"}
-                color={loadError ? fieldTheme.color.amber : meta.color}
-                title={loading ? t("common.loading") : loadError ? t("managerShell.teamLoadError", { defaultValue: "Could not load team status" }) : t("managerShell.teamEmpty")}
-                body={loadError ? t("managerShell.pullToRetry", { defaultValue: "Pull down or tap Refresh to try again." }) : t(meta.bodyKey)}
-              />
+              <>
+                {/* «Bu gün · vizitlər»: who was with which doctor today, the
+                    open visits first. Only from a server that has the route. */}
+                {feed ? <TeamVisitFeed feed={feed} query={agentQuery} timezone={feed.timezone ?? timezone} onOpen={openVisit} /> : null}
+                {/* The team, each with the line of his day (owner-approved
+                    mockup, 2026-10-18). */}
+                {teamRows.length > 0 ? (
+                  <View style={styles.teamSection} onLayout={(event) => { teamListY.current = event.nativeEvent.layout.y }}>
+                  <Text style={styles.teamNowTitle}>{t("managerShell.teamNow")}</Text>
+                  <View style={[styles.teamList, expandedTablet && styles.teamListTablet]}>
+                    {shownRows.map(({ agent, truth }) => (
+                      <AgentTruthCard
+                        key={agent.id}
+                        agent={agent}
+                        truth={truth}
+                        t={t}
+                        language={i18n.language}
+                        tablet={expandedTablet}
+                        onOpen={() => openEmployee({ agent, truth })}
+                      />
+                    ))}
+                    {shownRows.length === 0 ? <AgentSearchNoMatch testID="manager-team-no-match" /> : null}
+                  </View>
+                  </View>
+                ) : (
+                  <StatusPanel
+                    icon={loadError ? "cloud-offline-outline" : "people-outline"}
+                    color={loadError ? fieldTheme.color.amber : meta.color}
+                    title={loading ? t("common.loading") : loadError ? t("managerShell.teamLoadError", { defaultValue: "Could not load team status" }) : t("managerShell.teamEmpty")}
+                    body={loadError ? t("managerShell.pullToRetry", { defaultValue: "Pull down or tap Refresh to try again." }) : t(meta.bodyKey)}
+                  />
+                )}
+              </>
             )}
-            <ManagerLiveMap rows={teamRows} loading={loading} loadError={loadError} />
           </>
         ) : kind === "planning" ? (
           planning.length > 0 ? (
@@ -520,18 +557,8 @@ function ManagerReadWorkspace({ kind, contactTransfer }: { kind: ManagerWorkspac
                 onApprove={(id) => decide("doctorRequest", id, "APPROVED")}
                 onReject={(id) => setRejectTarget({ kind: "doctorRequest", id })}
               />
-              <ApprovalSection
-                spot={guideQueue === "attendance"}
-                title={t("managerShell.approvalsAttendance")}
-                items={attendanceItems}
-                t={t}
-                busyId={busyId}
-                onApprove={(id) => { const item = attendance.find((entry) => entry.id === id); if (item) void decideAttendance(item, "APPROVED") }}
-                onReject={(id) => setRejectTarget({ kind: "attendance", id })}
-              />
               {approvals ? (
                 <>
-              <ApprovalSection title={t("managerShell.approvalsHrm")} items={approvals.hrm} t={t} busyId={busyId} onApprove={(id) => decide("hrm", id, "APPROVED")} onReject={(id) => setRejectTarget({ kind: "hrm", id })} spot={guideQueue === "hrm"} />
               <ApprovalSection title={t("managerShell.approvalsRouteChanges")} items={approvals.routeChanges} t={t} busyId={busyId} onApprove={(id) => decide("routeChange", id, "APPROVED")} onReject={(id) => setRejectTarget({ kind: "routeChange", id })} spot={guideQueue === "routeChanges"} />
               <ApprovalSection title={t("managerShell.approvalsCustomers")} items={approvals.customers} t={t} busyId={busyId} onApprove={(id) => decide("customer", id, "APPROVED")} onReject={(id) => setRejectTarget({ kind: "customer", id })} spot={guideQueue === "customers"} />
               <ApprovalSection title={t("managerShell.approvalsContactChanges")} items={approvals.contactChanges} t={t} busyId={busyId} onApprove={(id) => decide("contactChange", id, "APPROVED")} onReject={(id) => setRejectTarget({ kind: "contactChange", id })} spot={guideQueue === "contactChanges"} />
@@ -559,12 +586,7 @@ function ManagerReadWorkspace({ kind, contactTransfer }: { kind: ManagerWorkspac
           const target = rejectTarget
           setRejectTarget(null)
           if (!target) return
-          if (target.kind === "attendance") {
-            const item = attendance.find((entry) => entry.id === target.id)
-            if (item) void decideAttendance(item, "REJECTED", note)
-          } else {
-            decide(target.kind, target.id, "REJECTED", note)
-          }
+          decide(target.kind, target.id, "REJECTED", note)
         }}
       />
       <FeedbackToast visible={toast.visible} type={toast.type} title={toast.title} onDismiss={() => setToast((s) => ({ ...s, visible: false }))} />
@@ -577,6 +599,19 @@ function ManagerReadWorkspace({ kind, contactTransfer }: { kind: ManagerWorkspac
  * its own — the server decides per permission — so one refusal leaves the
  * others on screen; only when all three fail does the tab say it could not load.
  */
+/**
+ * «Bu gün · vizitlər» on the team's refresh. A server without the route
+ * (404) hides the section; any other failure keeps the rows on screen and
+ * says nothing — the team list above carries the refresh error.
+ */
+async function teamVisitFeed(): Promise<{ feed: ManagerVisitFeed } | { missing: true } | null> {
+  try {
+    return { feed: toManagerVisitFeed(await managerApi.getTeamVisits()) }
+  } catch (error) {
+    return feedMissingOnServer(error) ? { missing: true } : null
+  }
+}
+
 async function approvalQueues(window: { start: string; endExclusive: string }) {
   const [approvals, drafts, doctors] = await Promise.allSettled([
     managerApi.getApprovals(),
@@ -887,7 +922,9 @@ function ApprovalSection({ title, items, t, busyId, onApprove, onReject, approve
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title} · {items.length}</Text>
-      {items.map((it, index) => (
+      {items.map((it, index) => it.move ? (
+        <ApprovalPlaceCard key={it.id} item={it} move={it.move} busy={busyId === it.id} onApprove={onApprove} onReject={onReject} approveLabel={approveLabel} spot={spot && index === 0} />
+      ) : (
         <View key={it.id} style={styles.itemCard}>
           {spot && index === 0 ? <GuideSpot id="approvals.first" /> : null}
           <View style={styles.itemMain}>
@@ -1002,6 +1039,12 @@ const styles = themed(() => StyleSheet.create({
     borderRadius: fieldTheme.radius.lg,
   },
   teamSection: { gap: fieldTheme.space.sm },
+  teamControls: { gap: fieldTheme.space.sm },
+  viewSwitch: { flexDirection: "row", gap: 4, padding: 4, borderRadius: fieldTheme.radius.md, backgroundColor: fieldTheme.color.surfaceStrong },
+  viewOption: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: fieldTheme.radius.sm },
+  viewOptionOn: { backgroundColor: fieldTheme.color.surface },
+  viewOptionText: { color: fieldTheme.color.inkMuted, fontSize: 15, fontWeight: "600" },
+  viewOptionTextOn: { color: fieldTheme.color.primaryStrong },
   teamNowTitle: { color: fieldTheme.color.ink, fontSize: 16, fontWeight: "600", paddingHorizontal: 4 },
   agentDayCount: { color: fieldTheme.color.primary, fontSize: 13, fontWeight: "700" },
   agentHeaderUnderRibbon: { paddingRight: 48 },

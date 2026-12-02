@@ -13,6 +13,7 @@ import Icon from "react-native-vector-icons/Ionicons"
 import { WebView } from "react-native-webview"
 import { useTranslation } from "react-i18next"
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native"
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack"
 import type { RootStackParamList } from "../../navigation/AppNavigatorAndroidV2"
 import LightScreenStatusBar from "../../components/LightScreenStatusBar"
 import { useHeaderTop } from "../../hooks/useTabBarHeight"
@@ -75,6 +76,11 @@ function toEmployee(raw: any, fallbackName: string): Employee {
   }
 }
 
+/** The id of a visit off the route, when the server sent one ("undefined" is what a missing one became). */
+function visitIdOf(id: string): string | null {
+  return id && id !== "undefined" && id !== "null" ? id : null
+}
+
 /** wa.me wants the number in digits only, with the country code. */
 export function whatsappUrl(phone: string): string | null {
   const digits = phone.replace(/\D/g, "").replace(/^00/, "")
@@ -84,7 +90,7 @@ export function whatsappUrl(phone: string): string | null {
 export default function ManagerEmployeeScreen() {
   const { t, i18n } = useTranslation()
   const language = i18n.language
-  const navigation = useNavigation()
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
   const route = useRoute<RouteProp<RootStackParamList, "ManagerEmployee">>()
   const { agentId, name: initialName, isOnline, pushReady } = route.params
   const headerTop = useHeaderTop()
@@ -335,8 +341,16 @@ export default function ManagerEmployeeScreen() {
                 {day.stops.length === 0 && day.extraVisits.length === 0 ? (
                   <Text style={styles.empty}>{t("managerEmployee.noRoute")}</Text>
                 ) : null}
+                {/* A visited stop opens its visit: what he did there (owner, 2026-12-02). */}
                 {day.stops.map((stop, index) => (
-                  <View key={stop.id} style={[styles.stop, index > 0 && styles.stopDivider]} testID={`manager-employee-stop-${stop.status}`}>
+                  <Pressable
+                    key={stop.id}
+                    disabled={!stop.visit?.id}
+                    accessibilityRole={stop.visit?.id ? "button" : undefined}
+                    onPress={() => { if (stop.visit?.id) navigation.navigate("ManagerVisit", { visitId: stop.visit.id }) }}
+                    style={({ pressed }) => [styles.stop, index > 0 && styles.stopDivider, pressed && styles.pressed]}
+                    testID={`manager-employee-stop-${stop.status}`}
+                  >
                     <View style={[styles.stopNumber, { backgroundColor: STOP_STYLE[stop.status].fill, borderColor: STOP_STYLE[stop.status].border }]}>
                       <Text style={[styles.stopNumberText, { color: STOP_STYLE[stop.status].text }]}>{stop.status === "SKIPPED" || stop.status === "MISSED" ? "✕" : stop.order}</Text>
                     </View>
@@ -344,10 +358,18 @@ export default function ManagerEmployeeScreen() {
                       <Text style={styles.stopTitle}>{stop.label}</Text>
                       <Text style={styles.stopMeta}>{stopLine(stop, t, time)}</Text>
                     </View>
-                  </View>
+                    {stop.visit?.id ? <Icon name="chevron-forward" size={18} color={fieldTheme.color.inkMuted} style={styles.stopChevron} /> : null}
+                  </Pressable>
                 ))}
                 {day.extraVisits.map((visit) => (
-                  <View key={visit.id} style={[styles.stop, styles.stopDivider]} testID="manager-employee-extra-visit">
+                  <Pressable
+                    key={visit.id}
+                    disabled={!visitIdOf(visit.id)}
+                    accessibilityRole={visitIdOf(visit.id) ? "button" : undefined}
+                    onPress={() => { const visitId = visitIdOf(visit.id); if (visitId) navigation.navigate("ManagerVisit", { visitId }) }}
+                    style={({ pressed }) => [styles.stop, styles.stopDivider, pressed && styles.pressed]}
+                    testID="manager-employee-extra-visit"
+                  >
                     <View style={[styles.stopNumber, { backgroundColor: fieldTheme.color.surface, borderColor: fieldTheme.color.violet }]}>
                       <Icon name="add" size={14} color={fieldTheme.color.violet} />
                     </View>
@@ -355,7 +377,8 @@ export default function ManagerEmployeeScreen() {
                       <Text style={styles.stopTitle}>{visit.label}</Text>
                       <Text style={styles.stopMeta}>{t("managerEmployee.extraVisit", { from: time(visit.checkInAt), to: time(visit.checkOutAt), minutes: visit.minutes ?? "—" })}</Text>
                     </View>
-                  </View>
+                    {visitIdOf(visit.id) ? <Icon name="chevron-forward" size={18} color={fieldTheme.color.inkMuted} style={styles.stopChevron} /> : null}
+                  </Pressable>
                 ))}
               </View>
 
@@ -483,6 +506,7 @@ const styles = themed(() => StyleSheet.create({
   stopNumber: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, alignItems: "center", justifyContent: "center", marginTop: 1 },
   stopNumberText: { fontSize: 12, fontWeight: "900" },
   stopCopy: { flex: 1 },
+  stopChevron: { alignSelf: "center" },
   stopTitle: { color: fieldTheme.color.ink, fontSize: 14, fontWeight: "800" },
   stopMeta: { color: fieldTheme.color.inkMuted, fontSize: 12.5, marginTop: 2 },
   line: { flexDirection: "row", justifyContent: "space-between", gap: fieldTheme.space.md, paddingVertical: 6 },

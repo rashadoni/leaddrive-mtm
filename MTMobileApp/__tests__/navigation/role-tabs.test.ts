@@ -56,8 +56,11 @@ describe("which shell a principal gets", () => {
     expect(MANAGER_TAB_NAMES).toEqual(["Team", "Planning", "Approvals", "More"])
   })
 
-  it("adds the manager's own working day as a tab instead of dropping the manager tabs", () => {
-    expect(shellOf("MANAGER")).toEqual({ kind: "manager", tabs: ["Team", "Planning", "Approvals", "OwnWorkday", "More"] })
+  // Owner, 2026-12-02: «там есть обращение которое из модуля учёта который
+  // туда попал» — attendance lives in LeadDrive Time and the CRM, not here.
+  it("gives a manager who also keeps office attendance the same four tabs, no «İş günü»", () => {
+    expect(shellOf("MANAGER")).toEqual({ kind: "manager", tabs: ["Team", "Planning", "Approvals", "More"] })
+    expect(MANAGER_TAB_NAMES).not.toContain("OwnWorkday")
   })
 
   it("keeps today's screen for a manager the server did not give the team grant", () => {
@@ -71,7 +74,7 @@ describe("which shell a principal gets", () => {
   // Requiring the module kept every real manager on the lock screen.
   it("opens the manager tabs as the real server sends a manager: Route Field module off, team grant on", () => {
     expect(shellOf("MANAGER", { routeField: false, attendance: false })).toEqual({ kind: "manager", tabs: MANAGER_TAB_NAMES })
-    expect(shellOf("SUPERVISOR", { routeField: false })).toEqual({ kind: "manager", tabs: ["Team", "Planning", "Approvals", "OwnWorkday", "More"] })
+    expect(shellOf("SUPERVISOR", { routeField: false })).toEqual({ kind: "manager", tabs: MANAGER_TAB_NAMES })
   })
 
   it("behaves as today while the bootstrap has not loaded", () => {

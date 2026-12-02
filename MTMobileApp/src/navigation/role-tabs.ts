@@ -23,10 +23,13 @@ export function routeFieldTabNames(): readonly RouteFieldTabName[] {
  */
 export const MANAGER_TAB_NAMES = ["Team", "Planning", "Approvals", "More"] as const
 
-/** A manager who also keeps his own working day gets it as one more tab. */
-export const MANAGER_OWN_WORKDAY_TAB = "OwnWorkday" as const
-
-export type ManagerTabName = typeof MANAGER_TAB_NAMES[number] | typeof MANAGER_OWN_WORKDAY_TAB
+/**
+ * No «İş günü» tab for a manager, even one who keeps his own working day
+ * (owner, 2026-12-02: «там есть обращение которое из модуля учёта который
+ * туда попал»). Attendance lives in the separate LeadDrive Time app and in
+ * the CRM; Route Field is the team's field work.
+ */
+export type ManagerTabName = typeof MANAGER_TAB_NAMES[number]
 
 const MANAGER_ROLES = new Set(["MANAGER", "SUPERVISOR", "ADMIN"])
 
@@ -57,10 +60,8 @@ export function hasManagerShellAccess(data: BootstrapData | null | undefined, ag
     && hasCapability(data.capabilities, "TEAM_READ")
 }
 
-export function managerTabNames(ownWorkday: boolean): readonly ManagerTabName[] {
-  return ownWorkday
-    ? ["Team", "Planning", "Approvals", MANAGER_OWN_WORKDAY_TAB, "More"]
-    : MANAGER_TAB_NAMES
+export function managerTabNames(): readonly ManagerTabName[] {
+  return MANAGER_TAB_NAMES
 }
 
 export type MainShell =
@@ -74,8 +75,8 @@ export type MainShell =
  *
  * - AGENT: exactly as before — the field tabs with the server's Route Field
  *   grant, the access screen without it.
- * - MANAGER / SUPERVISOR / ADMIN with the team grant: the manager tabs, plus
- *   his own workday when he also has office attendance.
+ * - MANAGER / SUPERVISOR / ADMIN with the team grant: the manager tabs —
+ *   without his own workday, also when he has office attendance.
  * - Anyone else with office attendance: the own-attendance tabs, as before.
  * - Everyone else: the access screen, as before.
  */
@@ -90,7 +91,7 @@ export function mainShell({ agent, data, routeFieldAccess, office }: {
       ? { kind: "field" }
       : { kind: "blocked", attendance: false, access: routeFieldAccess }
   }
-  if (hasManagerShellAccess(data, agent)) return { kind: "manager", tabs: managerTabNames(office) }
+  if (hasManagerShellAccess(data, agent)) return { kind: "manager", tabs: managerTabNames() }
   if (office) return { kind: "office" }
   return { kind: "blocked", attendance: true, access: hasRouteFieldAccess(routeFieldAccess) ? "unavailable" : routeFieldAccess }
 }

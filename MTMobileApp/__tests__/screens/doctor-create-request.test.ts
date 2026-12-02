@@ -7,11 +7,28 @@ const api = fs.readFileSync(path.resolve(__dirname, "../../src/services/api.ts")
 
 describe("mobile new doctor request", () => {
   it("collects the required doctor and clinic fields without creating a record directly", () => {
-    for (const field of ["displayName", "specialtyName", "phone", "clinicName", "address", "notes"]) {
+    for (const field of ["displayName", "specialtyName", "phone", "notes"]) {
       expect(screen).toContain(field)
     }
     expect(screen).toContain("submitDoctorCreateRequest")
     expect(screen).toContain("только после одобрения")
+  })
+
+  // Owner 2026-12-02: the clinic was free text, hence «7 pol» / «7 Pol» / «7 Nömrəli».
+  it("asks where the doctor works the three ways, not as free text", () => {
+    expect(screen).toContain("<WorkplacePlacePicker choice={place} onChange={setPlace} rough={rough} />")
+    expect(screen).toContain("...doctorPlaceFields(place, sentRequester.current),")
+    expect(screen).not.toContain('set("clinicName")')
+    expect(screen).not.toContain('set("address")')
+    expect(screen).toContain("workplacePlaceProblem(place, now)")
+    expect(api).toContain("customerId?: string")
+    expect(api).toContain("placeLatitude?: number")
+    expect(api).toContain("requesterLatitude?: number")
+  })
+
+  it("tells the agent in words when the clinic is outside his scope", () => {
+    expect(screen).toContain('const message = failure === "invalidPlace" ? copy.invalidPlace : failure === "keyReused" ? copy.keyReused : raw')
+    expect(screen).toContain("Эта клиника вам недоступна.")
   })
 
   it("is reachable from the scoped contact catalog", () => {

@@ -82,9 +82,12 @@ describe("the day line", () => {
     const team = read("src/screens/manager/ManagerWorkspaceScreen.android.tsx")
     // Since 2026-11-01 as a parcel's way in a tracking app (components/DayTrack.tsx).
     expect(team).toContain("<DayTrack")
-    // The team before the map: the map was 360 dp and a scroll above them.
+    // The team list and the map are two views now, «Siyahı» and «Xəritə»
+    // (owner, 2026-12-02): the map stands at the top of its own view.
     expect(team.indexOf('t("managerShell.teamNow")')).toBeGreaterThan(-1)
-    expect(team.indexOf('t("managerShell.teamNow")')).toBeLessThan(team.indexOf("<ManagerLiveMap rows={teamRows}"))
+    expect(team).toContain('{teamView === "map" && teamRows.length > 0 ? (')
+    expect(team.indexOf('{teamView === "map" && teamRows.length > 0 ? (')).toBeLessThan(team.indexOf("<ManagerLiveMap"))
+    expect(team.indexOf("<ManagerLiveMap")).toBeLessThan(team.indexOf('t("managerShell.teamNow")'))
   })
 
   it("shows the open visit's minutes and photos on its stop in «Marşrut»", () => {

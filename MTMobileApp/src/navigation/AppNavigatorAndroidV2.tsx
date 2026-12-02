@@ -36,6 +36,7 @@ import VisitWorkspaceScreen from "../screens/visit/VisitWorkspaceScreen"
 import PresentationViewerScreen from "../screens/visit/PresentationViewerScreen"
 import DoctorCreateRequestScreen from "../screens/base/DoctorCreateRequestScreen"
 import RouteContactChangeRequestScreen from "../screens/base/RouteContactChangeRequestScreen.android"
+import RouteContactWorkplaceMoveScreen from "../screens/base/RouteContactWorkplaceMoveScreen.android"
 import RouteOrganizationLocationFixScreen from "../screens/base/RouteOrganizationLocationFixScreen.android"
 import RouteOrganizationHoursFixScreen from "../screens/base/RouteOrganizationHoursFixScreen.android"
 import GpsHistoryScreen from "../screens/gps/GpsHistoryScreen"
@@ -61,6 +62,7 @@ import ManagerTeamMessageScreen from "../screens/manager/ManagerTeamMessageScree
 import ManagerJointVisitScreen from "../screens/manager/ManagerJointVisitScreen.android"
 import ManagerJointVisitPlanScreen from "../screens/manager/ManagerJointVisitPlanScreen.android"
 import ManagerVisitEvaluationScreen from "../screens/manager/ManagerVisitEvaluationScreen.android"
+import ManagerVisitScreen from "../screens/manager/ManagerVisitScreen.android"
 import ManagerPlanningCalendarScreen from "../screens/manager/ManagerPlanningCalendarScreen.android"
 import ManagerSelfLocationShare from "../screens/manager/ManagerSelfLocationShare.android"
 import ManagerPlanningWorkspace from "../screens/manager/ManagerPlanningWorkspace.android"
@@ -82,6 +84,8 @@ export type RootStackParamList = OwnAttendanceParamList & {
   PresentationViewer: { visitId: string; product: MobileProductPresentation }
   DoctorCreateRequest: undefined
   ContactChangeRequest: { id: string; name?: string }
+  /** «İş yerini dəyiş»: the doctor moved — a request for a manager (owner 2026-12-02). */
+  ContactWorkplaceMove: { id: string; name?: string }
   /** «Клиент здесь»: where the organization's pin stands now goes along, so the map can show it. */
   OrganizationLocationFix: { id: string; name?: string; latitude?: number; longitude?: number; mode?: "advance" }
   /** «Часы не те?»: the place's week as the card read it goes along. */
@@ -96,8 +100,13 @@ export type RootStackParamList = OwnAttendanceParamList & {
   ContactTransfer: undefined
   /** One employee from «Komanda»: the day on a map, the route, the workday (owner, 2026-10-17). */
   ManagerEmployee: { agentId: string; name?: string; isOnline?: boolean | null; pushReady?: boolean }
-  /** «Komandaya yaz» from «Komanda»: to the whole team or one employee (owner, 2026-10-17). */
-  ManagerTeamMessage: undefined
+  /**
+   * «Komandaya yaz» from «Komanda»: to the whole team or one employee (owner,
+   * 2026-10-17); «Yaz» on an agent's map card opens it on him (2026-12-02).
+   */
+  ManagerTeamMessage: { agentId?: string } | undefined
+  /** One visit of the team, from «Bu gün · vizitlər», the map card or the employee's day (owner, 2026-12-02). */
+  ManagerVisit: { visitId: string }
   /** «Совместный визит» from «Komanda»: the agent the manager is with, and his ratings (owner, 2026-10-20). */
   ManagerJointVisit: undefined
   /** «Запланировать совместный визит»: agent, day, clients of his route or an extra one (owner, 2026-10-30). */
@@ -126,6 +135,8 @@ export type ClientsStackParamList = {
   ContactDetail: { id: string; name?: string }
   DoctorCreateRequest: undefined
   ContactChangeRequest: { id: string; name?: string }
+  /** «İş yerini dəyiş»: the doctor moved — a request for a manager (owner 2026-12-02). */
+  ContactWorkplaceMove: { id: string; name?: string }
   /** «Клиент здесь»: where the organization's pin stands now goes along, so the map can show it. */
   OrganizationLocationFix: { id: string; name?: string; latitude?: number; longitude?: number; mode?: "advance" }
   /** «Часы не те?»: the place's week as the card read it goes along. */
@@ -168,7 +179,6 @@ const ICONS: Record<string, { active: string; inactive: string }> = {
   Team: { active: "people", inactive: "people-outline" },
   Planning: { active: "calendar", inactive: "calendar-outline" },
   Approvals: { active: "shield-checkmark", inactive: "shield-checkmark-outline" },
-  OwnWorkday: { active: "time", inactive: "time-outline" },
 }
 
 const PlanningBuilderScreen = ({
@@ -206,16 +216,16 @@ const ManagerPlanningBuilderScreen = ({
 const ManagerTeamScreen = () => <ManagerWorkspaceScreen kind="team" />
 const ManagerApprovalsScreen = () => <ManagerWorkspaceScreen kind="approvals" />
 
-// The manager's own workday and «more» leave out what is not his to use
-// there (owner, 2026-10-17 — see the screens' managerShell).
-const ManagerOwnWorkdayScreen = () => <AttendanceWorkdayScreen managerShell />
+// «More» leaves out what is not the manager's to use there (owner,
+// 2026-10-17 — see the screen's managerShell). His own working day is not
+// here any more: attendance lives in LeadDrive Time and the CRM (owner,
+// 2026-12-02).
 const ManagerMoreScreen = () => <ProfileScreen managerShell managerCard={<ManagerSelfLocationShare />} />
 
 const MANAGER_TAB_COMPONENTS: Record<ManagerTabName, React.ComponentType<any>> = {
   Team: ManagerTeamScreen,
   Planning: ManagerPlanningCalendarScreen,
   Approvals: ManagerApprovalsScreen,
-  OwnWorkday: ManagerOwnWorkdayScreen,
   // Profile, language and sign-out: the one «more» a manager needs here.
   More: ManagerMoreScreen,
 }
@@ -224,7 +234,6 @@ const MANAGER_TAB_LABEL_KEYS: Record<ManagerTabName, string> = {
   Team: "navV2.team",
   Planning: "navV2.planning",
   Approvals: "navV2.approvals",
-  OwnWorkday: "officeAttendance.workday",
   More: "navV2.more",
 }
 
@@ -248,6 +257,7 @@ function ClientsStackNavigator() {
       <ClientsStack.Screen name="ContactDetail" component={withFieldColorScheme(RouteContactDetailScreen)} />
       <ClientsStack.Screen name="DoctorCreateRequest" component={withFieldColorScheme(DoctorCreateRequestScreen)} />
       <ClientsStack.Screen name="ContactChangeRequest" component={withFieldColorScheme(RouteContactChangeRequestScreen)} />
+      <ClientsStack.Screen name="ContactWorkplaceMove" component={withFieldColorScheme(RouteContactWorkplaceMoveScreen)} />
       <ClientsStack.Screen name="OrganizationLocationFix" component={withFieldColorScheme(RouteOrganizationLocationFixScreen)} />
       <ClientsStack.Screen name="OrganizationHoursFix" component={withFieldColorScheme(RouteOrganizationHoursFixScreen)} />
     </ClientsStack.Navigator>
@@ -462,7 +472,6 @@ export default function AppNavigatorAndroidV2() {
   const routeFieldAdmitted = agent?.role === "AGENT" && hasRouteFieldAccess(routeFieldAccess)
   const office = hasOfficeAttendanceAccess(bootstrap, agent)
   const managerShell = hasManagerShellAccess(bootstrap, agent)
-  const ownRequests = bootstrap?.policies.agentPermissions?.attendanceRequests === true
   const colorScheme = useFieldColorScheme()
 
   useEffect(() => {
@@ -502,7 +511,7 @@ export default function AppNavigatorAndroidV2() {
         // Recreate the stack when admission changes so a revoked user cannot
         // remain on a previously-mounted detail screen with stale read data.
         key={managerShell
-          ? `manager:${agent?.organizationId}:${agent?.id}${office ? ":own-attendance" : ""}`
+          ? `manager:${agent?.organizationId}:${agent?.id}`
           : office ? `own-attendance:${agent?.organizationId}:${agent?.id}` : routeFieldAdmitted ? "route-field-admitted" : "route-field-blocked"}
         screenOptions={{ headerShown: false }}
       >
@@ -518,6 +527,7 @@ export default function AppNavigatorAndroidV2() {
                 <Stack.Screen name="PresentationViewer" component={withFieldColorScheme(PresentationViewerScreen)} />
                 <Stack.Screen name="DoctorCreateRequest" component={withFieldColorScheme(DoctorCreateRequestScreen)} />
                 <Stack.Screen name="ContactChangeRequest" component={withFieldColorScheme(RouteContactChangeRequestScreen)} />
+                <Stack.Screen name="ContactWorkplaceMove" component={withFieldColorScheme(RouteContactWorkplaceMoveScreen)} />
                 <Stack.Screen name="OrganizationLocationFix" component={withFieldColorScheme(RouteOrganizationLocationFixScreen)} />
                 <Stack.Screen name="OrganizationHoursFix" component={withFieldColorScheme(RouteOrganizationHoursFixScreen)} />
                 <Stack.Screen name="TaskDetail" component={withFieldColorScheme(TaskDetailScreen)} />
@@ -536,15 +546,7 @@ export default function AppNavigatorAndroidV2() {
                 <Stack.Screen name="ManagerJointVisit" component={withFieldColorScheme(ManagerJointVisitScreen)} />
                 <Stack.Screen name="ManagerJointVisitPlan" component={withFieldColorScheme(ManagerJointVisitPlanScreen)} />
                 <Stack.Screen name="ManagerVisitEvaluation" component={withFieldColorScheme(ManagerVisitEvaluationScreen)} />
-                {/* His own workday tab opens these by name; in the office shell they are tabs. */}
-                {office ? (
-                  <>
-                    {ownRequests ? <Stack.Screen name="OwnRequests" component={withFieldColorScheme(AttendanceRequestsScreen)} /> : null}
-                    <Stack.Screen name="OwnExplanations" component={withFieldColorScheme(AttendanceExplanationsScreen)} />
-                    <Stack.Screen name="OwnInbox" component={withFieldColorScheme(AttendanceInboxScreen)} />
-                    <Stack.Screen name="OwnProfile" component={withFieldColorScheme(ProfileScreen)} />
-                  </>
-                ) : null}
+                <Stack.Screen name="ManagerVisit" component={withFieldColorScheme(ManagerVisitScreen)} />
               </>
             ) : null}
           </>

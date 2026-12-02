@@ -46,8 +46,11 @@ export interface EmployeeDayStop {
   address: string | null
   status: EmployeeDayStopStatus
   plannedTime: string | null
-  /** The visit recorded at this point, when there is one. */
-  visit: { checkInAt: string; checkOutAt: string | null; minutes: number | null } | null
+  /**
+   * The visit recorded at this point, when there is one. Its id opens the
+   * visit screen (owner, 2026-12-02); null from a server that sent none.
+   */
+  visit: { id: string | null; checkInAt: string; checkOutAt: string | null; minutes: number | null } | null
   position: EmployeeDayPoint | null
 }
 
@@ -281,7 +284,7 @@ export function toEmployeeDay(data: any, isToday: boolean, stopMinimumMinutes = 
       address: str(point?.customer?.address),
       status,
       plannedTime: str(point?.plannedTime),
-      visit: checkInAt ? { checkInAt, checkOutAt, minutes: minutesBetween(checkInAt, checkOutAt) } : null,
+      visit: checkInAt ? { id: str(visit?.id), checkInAt, checkOutAt, minutes: minutesBetween(checkInAt, checkOutAt) } : null,
       position: position(point?.customer?.latitude, point?.customer?.longitude),
     }
   })

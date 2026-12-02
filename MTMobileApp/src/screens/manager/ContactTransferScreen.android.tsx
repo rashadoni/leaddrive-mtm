@@ -16,6 +16,8 @@ import { useTranslation } from "react-i18next"
 import type { RootStackParamList } from "../../navigation/AppNavigatorAndroidV2"
 import { useHeaderTop } from "../../hooks/useTabBarHeight"
 import { fieldTheme, themed } from "../../theme/fieldTheme"
+import AgentSearchField, { AgentSearchNoMatch } from "../../components/AgentSearchField"
+import { filterAgentsByName } from "../../services/agent-search"
 import { isTabletWidth } from "../../theme/layoutBreakpoints"
 import { commercialApi } from "../../services/commercial-api"
 import { managerApi } from "../../services/manager-api"
@@ -53,6 +55,9 @@ export default function ContactTransferScreen() {
   const transferAvailable = useBootstrapStore((state) => contactTransferAvailable(state.data?.policies))
   const [agents, setAgents] = useState<TransferAgent[]>([])
   const [sourceId, setSourceId] = useState("")
+  // «Agent axtar…» over «from whom» and «to whom» (owner, 2026-12-02).
+  const [sourceQuery, setSourceQuery] = useState("")
+  const [targetQuery, setTargetQuery] = useState("")
   const [targetId, setTargetId] = useState("")
   const [contacts, setContacts] = useState<ContactListItem[]>([])
   const [total, setTotal] = useState(0)
@@ -234,11 +239,15 @@ export default function ContactTransferScreen() {
             {loadingAgents ? <ActivityIndicator color={fieldTheme.color.primary} /> : agents.length === 0 ? (
               <EmptyLine text={t("contactTransfer.noAgents")} />
             ) : (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillRail}>
-                {agents.map((agent) => (
-                  <AgentPill key={agent.id} agent={agent} selected={sourceId === agent.id} onPress={() => selectSource(agent.id)} />
-                ))}
-              </ScrollView>
+              <>
+                <AgentSearchField value={sourceQuery} onChangeText={setSourceQuery} testID="contact-transfer-source-search" compact />
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillRail}>
+                  {filterAgentsByName(agents, sourceQuery, (agent) => agent.name, { id: sourceId, idOf: (agent) => agent.id }).map((agent) => (
+                    <AgentPill key={agent.id} agent={agent} selected={sourceId === agent.id} onPress={() => selectSource(agent.id)} />
+                  ))}
+                </ScrollView>
+                {filterAgentsByName(agents, sourceQuery, (agent) => agent.name, { id: sourceId, idOf: (agent) => agent.id }).length === 0 ? <AgentSearchNoMatch /> : null}
+              </>
             )}
 
             <View style={styles.sectionDivider} />
@@ -291,9 +300,11 @@ export default function ContactTransferScreen() {
             {sourceId ? (
               targetAgents.length > 0 ? (
                 <View style={styles.targetList}>
-                  {targetAgents.map((agent) => (
+                  <AgentSearchField value={targetQuery} onChangeText={setTargetQuery} testID="contact-transfer-target-search" compact />
+                  {filterAgentsByName(targetAgents, targetQuery, (agent) => agent.name, { id: targetId, idOf: (agent) => agent.id }).map((agent) => (
                     <AgentPill key={agent.id} agent={agent} selected={targetId === agent.id} onPress={() => { setTargetId(agent.id); clearReview() }} wide />
                   ))}
+                  {filterAgentsByName(targetAgents, targetQuery, (agent) => agent.name, { id: targetId, idOf: (agent) => agent.id }).length === 0 ? <AgentSearchNoMatch /> : null}
                 </View>
               ) : <EmptyLine text={t("contactTransfer.noTargetAgents")} />
             ) : <EmptyLine text={t("contactTransfer.chooseSourceFirst")} />}

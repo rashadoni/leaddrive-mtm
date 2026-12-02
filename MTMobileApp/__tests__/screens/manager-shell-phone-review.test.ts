@@ -49,8 +49,10 @@ describe("manager shell: what the phone review found", () => {
   it.each(["ru", "en", "az"] as const)("4. says in %s what really waits in approvals", (locale) => {
     const body = mobileResources[locale].managerShell.approvalsBody
     expect(body).not.toMatch(/aptek|аптек|pharmacy/i)
-    const expected = { az: ["marşrut", "həkim", "məzuniyyət", "müştəri"], ru: ["Маршрут", "врач", "отпуск", "клиент"], en: ["routes", "doctor", "leave", "client"] }[locale]
+    const expected = { az: ["marşrut", "həkim", "müştəri"], ru: ["Маршрут", "врач", "клиент"], en: ["routes", "doctor", "client"] }[locale]
     for (const word of expected) expect(body).toContain(word)
+    // Leave requests are not decided in Route Field any more (owner, 2026-12-02).
+    expect(body).not.toMatch(/məzuniyyət|отпуск|leave/)
   })
 
   it("5. fits the planning header on a phone: the subtitle wraps and the button has its own row", () => {
@@ -73,7 +75,8 @@ describe("manager shell: what the phone review found", () => {
     // карточка». The rows that feed both the list and the map leave him out.
     expect(workspace).toContain(".filter((agent) => !viewerId || agent.id !== viewerId)")
     expect(workspace).not.toContain("manager-own-card")
-    expect(workspace).toContain("<ManagerLiveMap rows={teamRows}")
+    expect(workspace).toContain("const shownRows = useMemo(() => filterAgentsByName(teamRows, agentQuery, (row) => row.agent.name), [agentQuery, teamRows])")
+    expect(workspace).toContain("<ManagerLiveMap\n                    rows={shownRows}")
   })
 
   it("7. shows each employee once on «Komanda»: the map has no card list of its own", () => {
@@ -84,6 +87,6 @@ describe("manager shell: what the phone review found", () => {
     expect(liveMap).not.toContain("managerShell.liveMapEvidenceTitle")
     expect(liveMap).not.toContain("managerShell.liveMapSelected")
     expect(liveMap).not.toContain("<ScrollView")
-    expect(workspace).toContain("{teamRows.map(({ agent, truth }) => (")
+    expect(workspace).toContain("{shownRows.map(({ agent, truth }) => (")
   })
 })

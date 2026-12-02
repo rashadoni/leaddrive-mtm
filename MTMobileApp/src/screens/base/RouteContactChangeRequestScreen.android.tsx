@@ -20,6 +20,7 @@ import { ask } from "../../services/app-feedback"
 import { toRouteContactDetail, type RouteContactDetail } from "../../services/route-contact-detail"
 import {
   canProposeRouteContactChange,
+  canProposeWorkplaceMove,
   initialRouteContactChangeForm,
   matchingSpecialties,
   routeContactChangeFailure,
@@ -77,6 +78,8 @@ const COPY = {
     retry: "Повторить",
     back: "Назад",
     pending: "По этому клиенту уже есть ваша заявка. Дождитесь ответа руководителя.",
+    moveWorkplace: "Сменить место работы",
+    moveWorkplaceHint: "Врач перешёл в другое место — укажите новое",
     place: {
       title: "Адрес и точка",
       workplace: "Место работы",
@@ -143,6 +146,8 @@ const COPY = {
     retry: "Yenidən",
     back: "Geri",
     pending: "Bu müştəri üzrə artıq sorğunuz var. Rəhbərin cavabını gözləyin.",
+    moveWorkplace: "İş yerini dəyiş",
+    moveWorkplaceHint: "Həkim başqa yerə keçib — yeni yeri göstərin",
     place: {
       title: "Ünvan və nöqtə",
       workplace: "İş yeri",
@@ -209,6 +214,8 @@ const COPY = {
     retry: "Retry",
     back: "Back",
     pending: "You already have a request for this client. Wait for the manager's answer.",
+    moveWorkplace: "Change workplace",
+    moveWorkplaceHint: "The doctor moved — name the new place",
     place: {
       title: "Address and pin",
       workplace: "Workplace",
@@ -403,6 +410,9 @@ export default function RouteContactChangeRequestScreen() {
   }
   const contactPart = !!offer && canProposeRouteContactChange(offer, detail)
   const placePart = mayFixLocation && workplaces.length > 0
+  // «İş yerini dəyiş» (owner 2026-12-02): its own screen, its own request.
+  const movePart = canProposeWorkplaceMove(offer, detail)
+  const formPart = contactPart || placePart
   const placePin = place ? usablePoint(place.detail) : null
   const placeStanding = mayProposeInAdvance(place?.request ?? null)
   const change = place && placeStanding !== "waiting"
@@ -530,7 +540,7 @@ export default function RouteContactChangeRequestScreen() {
             <Text style={styles.retryText}>{copy.retry}</Text>
           </Pressable>
         </View>
-      ) : !contactPart && !placePart ? (
+      ) : !formPart && !movePart ? (
         <View style={styles.state}>
           <Icon name="time-outline" size={34} color={fieldTheme.color.inkMuted} />
           <Text style={styles.stateText}>{offer.allowed ? copy.pending : copy.failures.disabled}</Text>
@@ -541,6 +551,29 @@ export default function RouteContactChangeRequestScreen() {
             <Icon name="shield-checkmark-outline" size={22} color={fieldTheme.color.primaryStrong} />
             <Text style={styles.noticeText}>{copy.hint}</Text>
           </View>
+          {movePart ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => navigation.navigate("ContactWorkplaceMove", { id, name: detail.name || name })}
+              style={({ pressed }) => [styles.moveEntry, pressed && styles.pressed]}
+              testID="contact-change-workplace-move"
+            >
+              <Icon name="swap-horizontal-outline" size={22} color={fieldTheme.color.primaryStrong} />
+              <View style={styles.flex}>
+                <Text style={styles.moveTitle}>{copy.moveWorkplace}</Text>
+                <Text style={styles.muted}>{copy.moveWorkplaceHint}</Text>
+              </View>
+              <Icon name="chevron-forward" size={20} color={fieldTheme.color.inkMuted} />
+            </Pressable>
+          ) : null}
+          {!formPart ? (
+            // Only the move is open: say why the rest is not, when there is a why.
+            offer.allowed ? (
+              <View style={[styles.card, tablet && styles.cardTablet]}>
+                <Text style={styles.muted} testID="contact-change-contact-closed">{copy.pending}</Text>
+              </View>
+            ) : null
+          ) : (
           <View style={[styles.card, tablet && styles.cardTablet]}>
             {!contactPart ? (
               <Text style={styles.muted} testID="contact-change-contact-closed">{offer.allowed ? copy.contactPending : copy.contactDisabled}</Text>
@@ -686,6 +719,7 @@ export default function RouteContactChangeRequestScreen() {
               <Text style={styles.submitText}>{copy.submit}</Text>
             </Pressable>
           </View>
+          )}
         </ScrollView>
       )}
     </KeyboardAvoidingView>
@@ -733,4 +767,6 @@ const styles = themed(() => StyleSheet.create({
   placeButton: { minHeight: 44, justifyContent: "center", paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: fieldTheme.color.border, backgroundColor: fieldTheme.color.surface },
   placeButtonText: { color: fieldTheme.color.primaryStrong, fontSize: 13, fontWeight: "900" },
   flex: { flex: 1 },
+  moveEntry: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: fieldTheme.color.primary, backgroundColor: fieldTheme.color.surface },
+  moveTitle: { color: fieldTheme.color.ink, fontSize: 15, fontWeight: "900" },
 }))

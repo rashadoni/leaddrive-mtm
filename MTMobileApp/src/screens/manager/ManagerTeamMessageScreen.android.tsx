@@ -10,7 +10,8 @@ import {
   useWindowDimensions,
   View,
 } from "react-native"
-import { useNavigation } from "@react-navigation/native"
+import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native"
+import type { RootStackParamList } from "../../navigation/AppNavigatorAndroidV2"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTranslation } from "react-i18next"
 import Icon from "react-native-vector-icons/Ionicons"
@@ -30,6 +31,8 @@ import {
 } from "../../services/team-message"
 import { fieldTheme, themed } from "../../theme/fieldTheme"
 import { isTabletWidth } from "../../theme/layoutBreakpoints"
+import AgentSearchField, { AgentSearchNoMatch } from "../../components/AgentSearchField"
+import { filterAgentsByName } from "../../services/agent-search"
 
 const FAILURE_COPY: Record<Exclude<TeamMessageFailure, "session">, string> = {
   offline: "teamMessage.errorOffline",
@@ -53,6 +56,8 @@ const RETRYABLE = new Set<TeamMessageFailure>(["offline", "failed"])
  */
 export default function ManagerTeamMessageScreen() {
   const navigation = useNavigation()
+  // «Yaz» on an agent's card under the team map opens the screen on him (owner, 2026-12-02).
+  const preselected = useRoute<RouteProp<RootStackParamList, "ManagerTeamMessage">>().params?.agentId ?? null
   const { t } = useTranslation()
   const { width } = useWindowDimensions()
   const insets = useSafeAreaInsets()
@@ -60,8 +65,9 @@ export default function ManagerTeamMessageScreen() {
   const tablet = isTabletWidth(width)
   const [recipients, setRecipients] = useState<TeamMessageRecipient[]>([])
   const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">("loading")
-  const [mode, setMode] = useState<"TEAM" | "AGENT">("TEAM")
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [mode, setMode] = useState<"TEAM" | "AGENT">(preselected ? "AGENT" : "TEAM")
+  const [selectedId, setSelectedId] = useState<string | null>(preselected)
+  const [agentQuery, setAgentQuery] = useState("")
   const [text, setText] = useState("")
   const [sending, setSending] = useState(false)
   const [failure, setFailure] = useState<TeamMessageFailure | null>(null)
@@ -101,6 +107,8 @@ export default function ManagerTeamMessageScreen() {
   const onSelect = changeMessage(setSelectedId)
 
   const selected = mode === "AGENT" ? recipients.find((agent) => agent.id === selectedId) ?? null : null
+  // The one already chosen stays in the list whatever is typed.
+  const shownRecipients = filterAgentsByName(recipients, agentQuery, (agent) => agent.name, { id: selectedId, idOf: (agent) => agent.id })
   const target: TeamMessageTarget | null = mode === "TEAM"
     ? (recipients.length > 0 ? { to: "TEAM" } : null)
     : selected ? { to: "AGENT", agentId: selected.id } : null
@@ -226,8 +234,12 @@ export default function ManagerTeamMessageScreen() {
             {mode === "TEAM" ? (
               <Text style={styles.who} numberOfLines={3}>{recipients.map((agent) => agent.name).join(", ")}</Text>
             ) : (
+              <>
+              <View style={styles.search}>
+                <AgentSearchField value={agentQuery} onChangeText={setAgentQuery} testID="team-message-search" compact />
+              </View>
               <View style={styles.list}>
-                {recipients.map((agent, index) => {
+                {shownRecipients.map((agent, index) => {
                   const on = agent.id === selectedId
                   return (
                     <Pressable
@@ -244,7 +256,11 @@ export default function ManagerTeamMessageScreen() {
                     </Pressable>
                   )
                 })}
+                {shownRecipients.length === 0 ? (
+                  <View style={styles.noMatch}><AgentSearchNoMatch /></View>
+                ) : null}
               </View>
+              </>
             )}
 
             {failureText ? (
@@ -310,6 +326,8 @@ const styles = themed(() => StyleSheet.create({
   segmentText: { color: fieldTheme.color.ink, fontSize: 14, fontWeight: "900", textAlign: "center" },
   segmentTextOn: { color: fieldTheme.color.primaryStrong },
   who: { color: fieldTheme.color.inkMuted, fontSize: 13, lineHeight: 18, marginTop: fieldTheme.space.sm, marginHorizontal: 4 },
+  search: { marginTop: fieldTheme.space.md },
+  noMatch: { paddingHorizontal: fieldTheme.space.sm },
   list: { marginTop: fieldTheme.space.md, overflow: "hidden", borderRadius: fieldTheme.radius.md, borderWidth: 1, borderColor: fieldTheme.color.border, backgroundColor: fieldTheme.color.surface },
   row: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: fieldTheme.space.md, paddingHorizontal: fieldTheme.space.md, paddingVertical: fieldTheme.space.sm },
   rowDivider: { borderTopWidth: 1, borderTopColor: fieldTheme.color.surfaceStrong },

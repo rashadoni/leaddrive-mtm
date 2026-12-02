@@ -34,6 +34,8 @@ import {
 } from "./self-plan-day"
 import { useHintsStore } from "../../store/hints"
 import { fieldTheme, themed } from "../../theme/fieldTheme"
+import AgentSearchField, { AgentSearchNoMatch } from "../../components/AgentSearchField"
+import { filterAgentsByName } from "../../services/agent-search"
 import { fieldEligibilityReasonKey, type FieldEligibilityReason } from "../../lib/field-eligibility-reason"
 import { fieldContactsEnabled, plannableTargetTypes } from "../../lib/field-contacts-policy"
 import { isExpandedTabletWidth, isShortWindow, isTabletWidth, LAYOUT_TOUCH_TARGETS } from "../../theme/layoutBreakpoints"
@@ -412,6 +414,8 @@ export default function PlanningWorkspaceCore({
   )
   const [agents, setAgents] = useState<PlanningAgent[]>([])
   const [agentId, setAgentId] = useState("")
+  // «Agent axtar…» over «Marşrut yarat»'s agents (owner, 2026-12-02).
+  const [agentQuery, setAgentQuery] = useState("")
   const [routes, setRoutes] = useState<PlanningDetailedRoute[]>([])
   const [assignments, setAssignments] = useState<PlanningAssignedTarget[]>([])
   const [dirtyDates, setDirtyDates] = useState<Set<string>>(() => new Set())
@@ -1790,8 +1794,10 @@ export default function PlanningWorkspaceCore({
                     </View>
                   </View>
                 ) : agents.length > 0 ? (
-                  <ScrollView nestedScrollEnabled style={styles.agentListScroller} contentContainerStyle={styles.agentList} showsVerticalScrollIndicator={agents.length > 4}>
-                    {agents.map((agent) => {
+                  // One page, no frame of its own to scroll: the search narrows a long team.
+                  <View style={styles.agentList}>
+                    <AgentSearchField value={agentQuery} onChangeText={setAgentQuery} testID="planning-agent-search" compact />
+                    {filterAgentsByName(agents, agentQuery, (agent) => agent.name, { id: agentId, idOf: (agent) => agent.id }).map((agent) => {
                       const selected = agent.id === agentId
                       return (
                         <Pressable key={agent.id} accessibilityRole="radio" accessibilityState={{ checked: selected, disabled: saving }} disabled={saving} onPress={() => selectAgent(agent.id)} style={({ pressed }) => [styles.agentOption, selected && styles.agentOptionSelected, saving && styles.disabled, pressed && styles.pressed]}>
@@ -1801,7 +1807,8 @@ export default function PlanningWorkspaceCore({
                         </Pressable>
                       )
                     })}
-                  </ScrollView>
+                    {filterAgentsByName(agents, agentQuery, (agent) => agent.name, { id: agentId, idOf: (agent) => agent.id }).length === 0 ? <AgentSearchNoMatch /> : null}
+                  </View>
                 ) : !loadingAgents ? <InlineEmpty icon="people-outline" text={t("managerShell.planNoAgents")} /> : null}
                 </View>
               )}
@@ -2876,7 +2883,6 @@ const styles = themed(() => StyleSheet.create({
   segmentButtonActive: { backgroundColor: fieldTheme.color.surface, borderWidth: 1, borderColor: fieldTheme.color.primary },
   segmentText: { color: fieldTheme.color.inkMuted, fontSize: 13, fontWeight: "800", textAlign: "center" },
   segmentTextActive: { color: fieldTheme.color.primaryStrong, fontWeight: "900" },
-  agentListScroller: { maxHeight: 190 },
   agentList: { gap: 6, paddingRight: 2 },
   agentOption: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: fieldTheme.space.sm, paddingHorizontal: fieldTheme.space.sm, borderRadius: fieldTheme.radius.md, borderWidth: 1, borderColor: fieldTheme.color.border, backgroundColor: fieldTheme.color.surface },
   agentOptionSelected: { borderColor: fieldTheme.color.primary, backgroundColor: fieldTheme.color.primarySoft },
