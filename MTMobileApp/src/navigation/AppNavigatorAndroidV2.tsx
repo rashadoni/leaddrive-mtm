@@ -36,6 +36,7 @@ import VisitWorkspaceScreen from "../screens/visit/VisitWorkspaceScreen"
 import PresentationViewerScreen from "../screens/visit/PresentationViewerScreen"
 import DoctorCreateRequestScreen from "../screens/base/DoctorCreateRequestScreen"
 import RouteContactChangeRequestScreen from "../screens/base/RouteContactChangeRequestScreen.android"
+import RouteContactWorkplaceMoveScreen from "../screens/base/RouteContactWorkplaceMoveScreen.android"
 import RouteOrganizationLocationFixScreen from "../screens/base/RouteOrganizationLocationFixScreen.android"
 import RouteOrganizationHoursFixScreen from "../screens/base/RouteOrganizationHoursFixScreen.android"
 import GpsHistoryScreen from "../screens/gps/GpsHistoryScreen"
@@ -83,6 +84,8 @@ export type RootStackParamList = OwnAttendanceParamList & {
   PresentationViewer: { visitId: string; product: MobileProductPresentation }
   DoctorCreateRequest: undefined
   ContactChangeRequest: { id: string; name?: string }
+  /** «İş yerini dəyiş»: the doctor moved — a request for a manager (owner 2026-12-02). */
+  ContactWorkplaceMove: { id: string; name?: string }
   /** «Клиент здесь»: where the organization's pin stands now goes along, so the map can show it. */
   OrganizationLocationFix: { id: string; name?: string; latitude?: number; longitude?: number; mode?: "advance" }
   /** «Часы не те?»: the place's week as the card read it goes along. */
@@ -132,6 +135,8 @@ export type ClientsStackParamList = {
   ContactDetail: { id: string; name?: string }
   DoctorCreateRequest: undefined
   ContactChangeRequest: { id: string; name?: string }
+  /** «İş yerini dəyiş»: the doctor moved — a request for a manager (owner 2026-12-02). */
+  ContactWorkplaceMove: { id: string; name?: string }
   /** «Клиент здесь»: where the organization's pin stands now goes along, so the map can show it. */
   OrganizationLocationFix: { id: string; name?: string; latitude?: number; longitude?: number; mode?: "advance" }
   /** «Часы не те?»: the place's week as the card read it goes along. */
@@ -252,6 +257,7 @@ function ClientsStackNavigator() {
       <ClientsStack.Screen name="ContactDetail" component={withFieldColorScheme(RouteContactDetailScreen)} />
       <ClientsStack.Screen name="DoctorCreateRequest" component={withFieldColorScheme(DoctorCreateRequestScreen)} />
       <ClientsStack.Screen name="ContactChangeRequest" component={withFieldColorScheme(RouteContactChangeRequestScreen)} />
+      <ClientsStack.Screen name="ContactWorkplaceMove" component={withFieldColorScheme(RouteContactWorkplaceMoveScreen)} />
       <ClientsStack.Screen name="OrganizationLocationFix" component={withFieldColorScheme(RouteOrganizationLocationFixScreen)} />
       <ClientsStack.Screen name="OrganizationHoursFix" component={withFieldColorScheme(RouteOrganizationHoursFixScreen)} />
     </ClientsStack.Navigator>
@@ -521,6 +527,7 @@ export default function AppNavigatorAndroidV2() {
                 <Stack.Screen name="PresentationViewer" component={withFieldColorScheme(PresentationViewerScreen)} />
                 <Stack.Screen name="DoctorCreateRequest" component={withFieldColorScheme(DoctorCreateRequestScreen)} />
                 <Stack.Screen name="ContactChangeRequest" component={withFieldColorScheme(RouteContactChangeRequestScreen)} />
+                <Stack.Screen name="ContactWorkplaceMove" component={withFieldColorScheme(RouteContactWorkplaceMoveScreen)} />
                 <Stack.Screen name="OrganizationLocationFix" component={withFieldColorScheme(RouteOrganizationLocationFixScreen)} />
                 <Stack.Screen name="OrganizationHoursFix" component={withFieldColorScheme(RouteOrganizationHoursFixScreen)} />
                 <Stack.Screen name="TaskDetail" component={withFieldColorScheme(TaskDetailScreen)} />

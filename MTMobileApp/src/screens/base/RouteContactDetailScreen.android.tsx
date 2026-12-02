@@ -19,6 +19,7 @@ import { api } from "../../services/api"
 import { toRouteContactDetail, type RouteContactDetail } from "../../services/route-contact-detail"
 import {
   canProposeRouteContactChange,
+  canProposeWorkplaceMove,
   routeContactChangeTone,
   toRouteContactChangeOffer,
   type RouteContactChangeOffer,
@@ -65,6 +66,7 @@ const COPY = {
     unknown: "Не указано",
     change: "Изменение данных",
     propose: "Предложить изменение",
+    moveWorkplace: "Сменить место работы",
     proposeHint: "Руководитель проверит и одобрит. До этого данные клиента не меняются.",
     requestPending: "Ваша заявка у руководителя",
     requestApproved: "Ваша заявка одобрена",
@@ -97,6 +99,7 @@ const COPY = {
     unknown: "Göstərilməyib",
     change: "Məlumatların dəyişdirilməsi",
     propose: "Dəyişiklik təklif et",
+    moveWorkplace: "İş yerini dəyiş",
     proposeHint: "Rəhbər yoxlayıb təsdiqləyəcək. Ona qədər müştərinin məlumatları dəyişmir.",
     requestPending: "Sorğunuz rəhbərdədir",
     requestApproved: "Sorğunuz təsdiqləndi",
@@ -129,6 +132,7 @@ const COPY = {
     unknown: "Not provided",
     change: "Changing the data",
     propose: "Propose a change",
+    moveWorkplace: "Change workplace",
     proposeHint: "A manager reviews and approves. Until then the client's data does not change.",
     requestPending: "Your request is with the manager",
     requestApproved: "Your request was approved",
@@ -223,6 +227,10 @@ export default function RouteContactDetailScreen() {
   const phone = detail ? firstPhone(detail) : undefined
   const requestTone = routeContactChangeTone(offer?.latest?.status)
   const canPropose = !!offer && canProposeRouteContactChange(offer, detail)
+  // «İş yerini dəyiş» lives inside «Dəyişiklik təklif et»; when that is not
+  // offered (a request waits, or the organization offers no field) the card
+  // opens the move itself.
+  const canMoveOnly = !canPropose && canProposeWorkplaceMove(offer, detail)
   const details = useMemo<Array<[string, string, string]>>(() => {
     if (!detail) return []
     const rows: DetailRow[] = [
@@ -278,7 +286,7 @@ export default function RouteContactDetailScreen() {
             {details.length > 0 ? details.map(([icon, label, value]) => <ContactRow key={label} icon={icon} label={label} value={value} />) : <Empty label={copy.unknown} />}
           </Section>
 
-          {offer && (canPropose || requestTone) ? (
+          {offer && (canPropose || requestTone || canMoveOnly) ? (
             <Section title={copy.change}>
               {offer.latest && requestTone ? (
                 <View style={styles.requestRow}>
@@ -299,6 +307,20 @@ export default function RouteContactDetailScreen() {
                   >
                     <Icon name="create-outline" size={20} color={fieldTheme.color.onColor} />
                     <Text style={styles.proposeText}>{copy.propose}</Text>
+                  </Pressable>
+                  <Text style={styles.proposeHint}>{copy.proposeHint}</Text>
+                </View>
+              ) : null}
+              {canMoveOnly ? (
+                <View style={styles.proposeBlock}>
+                  <Pressable
+                    accessibilityRole="button"
+                    style={({ pressed }) => [styles.proposeButton, { minHeight: touchTarget }, pressed && styles.pressed]}
+                    onPress={() => navigation.navigate("ContactWorkplaceMove", { id, name: detail.name })}
+                    testID="contact-workplace-move"
+                  >
+                    <Icon name="swap-horizontal-outline" size={20} color={fieldTheme.color.onColor} />
+                    <Text style={styles.proposeText}>{copy.moveWorkplace}</Text>
                   </Pressable>
                   <Text style={styles.proposeHint}>{copy.proposeHint}</Text>
                 </View>

@@ -26,6 +26,12 @@ export interface RouteContactChangeRequest {
 export interface RouteContactChangeOffer {
   /** The organization lets its agents propose changes (web matrix "what an agent may do"). */
   allowed: boolean
+  /**
+   * «İş yerini dəyiş» (owner 2026-12-02): the same switch, without the card's
+   * own fields — a workplace request asks for none of them, so an
+   * organization that offers no field still lets the agent say the doctor moved.
+   */
+  workplaceAllowed: boolean
   fields: RouteContactChangeField[]
   classes: string[]
   specialties: string[]
@@ -69,6 +75,7 @@ export function toRouteContactChangeOffer(raw: any): RouteContactChangeOffer {
     : undefined
   return {
     allowed: raw?.allowed === true && fields.length > 0,
+    workplaceAllowed: raw?.allowed === true,
     fields,
     classes: strings(raw?.classes),
     specialties: strings(raw?.specialties),
@@ -98,6 +105,15 @@ export function routeContactChangeTone(status: string | undefined): RouteContact
  */
 export function canProposeRouteContactChange(offer: RouteContactChangeOffer, detail: RouteContactDetail | null): boolean {
   return offer.allowed && !!detail?.updatedAt && !isRouteContactChangePending(offer.latest?.status)
+}
+
+/**
+ * Whether «İş yerini dəyiş» is offered. A waiting request about the card's
+ * fields does not stop it: the workplace request is its own, and the server
+ * checks it against the card's version on its own.
+ */
+export function canProposeWorkplaceMove(offer: RouteContactChangeOffer | null, detail: RouteContactDetail | null): boolean {
+  return !!offer?.workplaceAllowed && !!detail?.updatedAt
 }
 
 export function initialRouteContactChangeForm(detail: RouteContactDetail): RouteContactChangeForm {

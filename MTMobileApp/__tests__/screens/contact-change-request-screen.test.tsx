@@ -327,3 +327,30 @@ describe("the agent proposes a workplace's address and pin in advance", () => {
     expect(byTestId(tree, "contact-change-address")).toBeDefined()
   })
 })
+
+/**
+ * «İş yerini dəyiş» (owner 2026-12-02: «врач ушёл с какого-то места работы на
+ * другую»): its own screen, opened from this form.
+ */
+describe("the way to «İş yerini dəyiş»", () => {
+  it("opens the move from the form", async () => {
+    const tree = await open()
+    const entry = byTestId(tree, "contact-change-workplace-move")
+    expect(textsOf(entry!).join(" ")).toContain("Сменить место работы")
+    await press(entry)
+    expect(mockNavigate).toHaveBeenCalledWith("ContactWorkplaceMove", { id: "c1", name: "Aliyev Farid" })
+  })
+
+  it("stays open while a request about the card waits, which keeps the form closed", async () => {
+    mockGetDetail.mockResolvedValue(card({ latest: { id: "r1", status: "SUBMITTED", reason: "Сказал врач" } }))
+    const tree = await open()
+    expect(byTestId(tree, "contact-change-workplace-move")).toBeDefined()
+    expect(byTestId(tree, "contact-change-submit")).toBeUndefined()
+  })
+
+  it("is not offered when the organization switched change requests off", async () => {
+    mockGetDetail.mockResolvedValue(card({ allowed: false }))
+    const tree = await open()
+    expect(byTestId(tree, "contact-change-workplace-move")).toBeUndefined()
+  })
+})

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -17,6 +17,19 @@ import Icon from "react-native-vector-icons/Ionicons"
 import { api } from "../../services/api"
 import { ask } from "../../services/app-feedback"
 import { isAgentPermissionDisabled } from "../../lib/agent-permissions"
+import { readRoughLocation } from "../../services/location-fix"
+import {
+  doctorPlaceFields,
+  EMPTY_WORKPLACE_PLACE_CHOICE,
+  latestReading,
+  requesterPointOf,
+  workplacePlaceProblem,
+  workplaceRequestFailure,
+  type RequesterPoint,
+  type WorkplacePlaceChoice,
+} from "../../services/workplace-place"
+import type { LocationFixReading } from "./organization-location-fix-model"
+import WorkplacePlacePicker from "../../components/WorkplacePlacePicker"
 import { fieldTheme, themed } from "../../theme/fieldTheme"
 import { isTabletWidth } from "../../theme/layoutBreakpoints"
 
@@ -27,11 +40,12 @@ const COPY = {
     name: "Имя и фамилия *",
     specialty: "Специальность",
     phone: "Телефон",
-    clinic: "Клиника *",
-    address: "Адрес",
+    where: "Где работает *",
     notes: "Заметки",
     submit: "Отправить менеджеру",
-    required: "Укажите имя врача и клинику.",
+    required: "Укажите имя и фамилию врача.",
+    invalidPlace: "Эта клиника вам недоступна. Выберите другую или укажите новое место.",
+    keyReused: "Похоже, заявка уже ушла. Проверьте «Мои заявки на врачей», прежде чем отправлять снова.",
     success: "Заявка отправлена",
     successBody: "Менеджер проверит возможные дубли и подтвердит добавление врача.",
     duplicate: "Найдены возможные дубли: {{count}}. Менеджер увидит их при проверке.",
@@ -42,8 +56,10 @@ const COPY = {
   az: {
     title: "Yeni həkim",
     hint: "Dubl yoxlamasından sonra sorğu menecerə gedəcək. Həkim yalnız təsdiqdən sonra tətbiqdə görünəcək.",
-    name: "Ad və soyad *", specialty: "İxtisas", phone: "Telefon", clinic: "Klinika *", address: "Ünvan", notes: "Qeydlər",
-    submit: "Menecerə göndər", required: "Həkimin adını və klinikanı göstərin.", success: "Sorğu göndərildi",
+    name: "Ad və soyad *", specialty: "İxtisas", phone: "Telefon", where: "Harada işləyir *", notes: "Qeydlər",
+    submit: "Menecerə göndər", required: "Həkimin adını və soyadını göstərin.", success: "Sorğu göndərildi",
+    invalidPlace: "Bu klinika sizə əlçatan deyil. Başqasını seçin və ya yeni yer göstərin.",
+    keyReused: "Deyəsən, sorğu artıq gedib. Yenidən göndərməzdən əvvəl «Həkim üçün sorğularım»a baxın.",
     successBody: "Menecer mümkün dubları yoxlayacaq və həkimin əlavə edilməsini təsdiqləyəcək.",
     duplicate: "Mümkün dubl tapıldı: {{count}}. Menecer onları yoxlama zamanı görəcək.", failed: "Sorğunu göndərmək alınmadı.",
     disabled: "Təşkilatınız yeni həkim sorğularını söndürüb. Rəhbərinizə müraciət edin.", back: "Geri",
@@ -51,8 +67,10 @@ const COPY = {
   en: {
     title: "New doctor",
     hint: "After duplicate checking, the request goes to the manager. The doctor appears in the app only after approval.",
-    name: "Full name *", specialty: "Specialty", phone: "Phone", clinic: "Clinic *", address: "Address", notes: "Notes",
-    submit: "Send to manager", required: "Enter the doctor's name and clinic.", success: "Request sent",
+    name: "Full name *", specialty: "Specialty", phone: "Phone", where: "Where the doctor works *", notes: "Notes",
+    submit: "Send to manager", required: "Enter the doctor's full name.", success: "Request sent",
+    invalidPlace: "This clinic is not available to you. Pick another one or name a new place.",
+    keyReused: "The request seems to have gone already. Check «My doctor requests» before sending again.",
     successBody: "The manager will review possible duplicates and approve the new doctor.",
     duplicate: "Possible duplicates found: {{count}}. The manager will see them during review.", failed: "The request could not be sent.",
     disabled: "Your organization has switched off requests for new doctors. Ask your manager.", back: "Back",
@@ -89,31 +107,51 @@ function Field({ label, value, onChangeText, multiline = false, keyboardType }: 
 
 export default function DoctorCreateRequestScreen() {
   const navigation = useNavigation()
-  const { i18n } = useTranslation()
+  const { i18n, t } = useTranslation()
   const copy = COPY[language(i18n.language)]
   const { width } = useWindowDimensions()
   const tablet = isTabletWidth(width)
-  const idempotencyKey = useRef(`doctor-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`)
-  const [form, setForm] = useState({ displayName: "", specialtyName: "", phone: "", clinicName: "", address: "", notes: "" })
+  const newKey = () => `doctor-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+  const idempotencyKey = useRef(newKey())
+  // The agent's point goes as it was first sent: a repeat after a lost answer is the same request.
+  const sentRequester = useRef<RequesterPoint | null | undefined>(undefined)
+  const [form, setForm] = useState({ displayName: "", specialtyName: "", phone: "", notes: "" })
+  // «Harada işləyir» (owner 2026-12-02): a clinic of the base, a street or the point here — not free text.
+  const [place, setPlace] = useState<WorkplacePlaceChoice>(EMPTY_WORKPLACE_PLACE_CHOICE)
+  const [rough, setRough] = useState<LocationFixReading | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
 
+  useEffect(() => {
+    let alive = true
+    void readRoughLocation().then((reading) => { if (alive && reading) setRough(reading) })
+    return () => { alive = false }
+  }, [])
+
   const set = (key: keyof typeof form) => (value: string) => setForm((current) => ({ ...current, [key]: value }))
   const submit = async () => {
-    if (form.displayName.trim().length < 2 || form.clinicName.trim().length < 2) {
+    if (form.displayName.trim().length < 2) {
       setError(copy.required)
+      return
+    }
+    const now = Date.now()
+    const placeProblem = workplacePlaceProblem(place, now)
+    if (placeProblem) {
+      setError(t(`workplacePlace.problems.${placeProblem}`))
       return
     }
     setSaving(true)
     setError("")
+    if (sentRequester.current === undefined) {
+      sentRequester.current = requesterPointOf(latestReading(place.option === "here" ? place.herePoint : null, rough), now)
+    }
     try {
       const response = await api.submitDoctorCreateRequest({
         idempotencyKey: idempotencyKey.current,
         displayName: form.displayName.trim(),
         specialtyName: form.specialtyName.trim() || null,
         phone: form.phone.trim() || null,
-        clinicName: form.clinicName.trim(),
-        address: form.address.trim() || null,
+        ...doctorPlaceFields(place, sentRequester.current),
         notes: form.notes.trim() || null,
       })
       if (!response?.success) throw new Error(response?.error || copy.failed)
@@ -130,8 +168,17 @@ export default function DoctorCreateRequestScreen() {
       // Transport failures carry machine codes (SESSION_EXPIRED,
       // SERVER_INVALID_RESPONSE_500). Shown as they are, the agent reads a
       // stack-trace word where they need "try again or call the manager".
-      const message = submitError instanceof Error ? submitError.message.trim() : ""
+      const failure = workplaceRequestFailure(submitError)
+      // A clinic outside the agent's scope, or a request that may have gone already: in words.
+      const raw = submitError instanceof Error ? submitError.message.trim() : ""
+      const message = failure === "invalidPlace" ? copy.invalidPlace : failure === "keyReused" ? copy.keyReused : raw
       const technical = !message || /^[A-Z][A-Z0-9_]*$/.test(message)
+      // A refusal stored nothing under this key; a lost answer may have, and
+      // then the same key must carry the same request again.
+      if (failure !== "offline") {
+        idempotencyKey.current = newKey()
+        sentRequester.current = undefined
+      }
       // The organization switched the request off after this screen opened
       // (or this build is older than the switch): say that, in the agent's
       // language, instead of the server's English sentence.
@@ -158,8 +205,10 @@ export default function DoctorCreateRequestScreen() {
           <Field label={copy.name} value={form.displayName} onChangeText={set("displayName")} />
           <Field label={copy.specialty} value={form.specialtyName} onChangeText={set("specialtyName")} />
           <Field label={copy.phone} value={form.phone} onChangeText={set("phone")} keyboardType="phone-pad" />
-          <Field label={copy.clinic} value={form.clinicName} onChangeText={set("clinicName")} />
-          <Field label={copy.address} value={form.address} onChangeText={set("address")} />
+          <View style={styles.field}>
+            <Text style={styles.label}>{copy.where}</Text>
+            <WorkplacePlacePicker choice={place} onChange={setPlace} rough={rough} />
+          </View>
           <Field label={copy.notes} value={form.notes} onChangeText={set("notes")} multiline />
           {error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
           <Pressable accessibilityRole="button" disabled={saving} onPress={() => void submit()} style={({ pressed }) => [styles.submit, pressed && styles.pressed, saving && styles.disabled]}>

@@ -52,6 +52,7 @@ import {
 } from "../../services/manager-location-truth"
 import { useAutoRefresh } from "../../hooks/useAutoRefresh"
 import ManagerPlanningWorkspace from "./ManagerPlanningWorkspace.android"
+import ApprovalPlaceCard from "./ApprovalPlaceCard"
 import ManagerLiveMap from "./ManagerLiveMap.android"
 import ManagerJointVisitEntry from "./ManagerJointVisitEntry.android"
 import { DAY_TRACK_TONES, DayTrack, DayTrackFooter, DayTrackRibbon, TRACK_COLORS } from "../../components/DayTrack"
@@ -279,6 +280,8 @@ function ManagerReadWorkspace({ kind, contactTransfer }: { kind: ManagerWorkspac
     primary: [request.displayName, request.specialtyName].filter(Boolean).join(" · "),
     details: [request.clinicName, request.address, request.phone].filter(Boolean).join(" · ") || undefined,
     reason: request.notes,
+    // Where the doctor works and how far the agent was (owner 2026-12-02): drawn by ApprovalPlaceCard.
+    ...(request.move ? { move: request.move, submittedAt: request.submittedAt } : {}),
   }))
   // What the Route Field manager decides: the HR queue the server still lists is not his here.
   const fieldQueues = (approvals?.routeChanges.length ?? 0) + (approvals?.customers.length ?? 0) + (approvals?.contactChanges.length ?? 0)
@@ -919,7 +922,9 @@ function ApprovalSection({ title, items, t, busyId, onApprove, onReject, approve
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title} · {items.length}</Text>
-      {items.map((it, index) => (
+      {items.map((it, index) => it.move ? (
+        <ApprovalPlaceCard key={it.id} item={it} move={it.move} busy={busyId === it.id} onApprove={onApprove} onReject={onReject} approveLabel={approveLabel} spot={spot && index === 0} />
+      ) : (
         <View key={it.id} style={styles.itemCard}>
           {spot && index === 0 ? <GuideSpot id="approvals.first" /> : null}
           <View style={styles.itemMain}>
