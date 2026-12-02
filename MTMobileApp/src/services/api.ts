@@ -4,6 +4,7 @@ import { retryAfterMsFromHeader, type RetryableSyncError } from "./sync-retry"
 import { getFieldDeviceId } from "./field-device-id"
 import { noteAnswered, noteUnanswered } from "./connection-health"
 import type { MobileRouteCommandRequest } from "./route-command-journal"
+import type { WorkplaceMoveBody } from "./workplace-place"
 import { clientApkVersion, clientApplication } from "../runtime/client-release"
 import { clearOfflineBootstrap, newOfflineSessionId, OFFLINE_SESSION_KEY } from "./bootstrap-offline-cache"
 
@@ -1090,6 +1091,32 @@ class ApiClient {
   }
 
   /**
+   * «İş yerini dəyiş» (owner 2026-12-02): the doctor moved — a clinic of the
+   * base or a new place (a street, or the point where the agent stands), the
+   * old workplace closed by the same decision. A request: nothing changes
+   * until a manager approves. The v1 door takes the field app's token; its
+   * schema is the website's own (`WORKPLACE_UPSERT`), built in
+   * services/workplace-place.ts.
+   */
+  async submitContactWorkplaceRequest(contactId: string, data: WorkplaceMoveBody) {
+    return this.request(`/contacts/${encodeURIComponent(contactId)}/change-requests`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }, 20_000)
+  }
+
+  /**
+   * The clinics of the base the agent may name as a doctor's workplace, by
+   * name, street or district. The server scopes the rows to the agent; the
+   * app keeps only the name, the district, the street and the point
+   * (services/workplace-place.ts `toWorkplacePlaceCandidate`).
+   */
+  async searchWorkplacePlaces(search: string, signal?: AbortSignal) {
+    const query = new URLSearchParams({ search, limit: "20" })
+    return this.request(`/organizations?${query.toString()}`, { signal }, 20_000)
+  }
+
+  /**
    * «Клиент здесь»: from the spot, the agent asks a manager to move an
    * organization's pin to where it really is. Nothing about the organization
    * changes until the manager accepts.
@@ -1212,6 +1239,13 @@ class ApiClient {
     clinicName: string
     address?: string | null
     notes?: string | null
+    /** Where the doctor works (3.12): a clinic of the base, or the point of a new place. */
+    customerId?: string
+    placeLatitude?: number
+    placeLongitude?: number
+    /** Where the agent's phone stood when he sent it — for the manager. */
+    requesterLatitude?: number
+    requesterLongitude?: number
   }) {
     return this.request("/mobile/route-field/contact-create-requests", {
       method: "POST",
