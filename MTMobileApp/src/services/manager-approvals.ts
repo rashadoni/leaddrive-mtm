@@ -11,6 +11,108 @@ export interface ApprovalItem {
   details?: string
   reason?: string
   submittedAt?: string
+  /** The doctor the request is about, by name alone (the workplace card's own line). */
+  subject?: string
+  /**
+   * Where the doctor goes (owner 2026-12-02, mockup «Təsdiqlər — было →
+   * стало»): a doctor's workplace request or a new doctor's place. Absent
+   * from a server that does not send it: the card is drawn as before.
+   */
+  move?: ApprovalPlaceMove
+}
+
+/** A place as the manager's card names it. */
+export interface ApprovalPlace {
+  name: string
+  address: string | null
+  latitude: number | null
+  longitude: number | null
+  /** Not in the base yet: it becomes a clinic when the request is approved. */
+  isNew: boolean
+}
+
+export interface ApprovalPlaceMove {
+  kind: "workplace" | "newDoctor"
+  /** Where the doctor goes. */
+  to: ApprovalPlace | null
+  /** The workplace that closes with the decision; null when none does. */
+  from: ApprovalPlace | null
+  /** Where the agent's phone stood when he sent the request. */
+  requester: { latitude: number; longitude: number; accuracy: number | null } | null
+  /** How far that was from the new place, in metres; null when either point is unknown. */
+  requesterMeters: number | null
+}
+
+/** Up to this far the agent counts as having been at the new place: the line is green, beyond it amber. */
+export const APPROVAL_NEAR_PLACE_METERS = 300
+
+export function approvalDistanceTone(meters: number): "near" | "far" {
+  return meters <= APPROVAL_NEAR_PLACE_METERS ? "near" : "far"
+}
+
+function finiteOrNull(value: unknown, limit: number): number | null {
+  if (value === null || value === undefined || value === "") return null
+  const number = Number(value)
+  return Number.isFinite(number) && Math.abs(number) <= limit ? number : null
+}
+
+function toApprovalPlace(raw: any): ApprovalPlace | null {
+  if (!raw || typeof raw !== "object") return null
+  const name = str(raw.name)?.trim()
+  if (!name) return null
+  const latitude = finiteOrNull(raw.latitude, 90)
+  const longitude = finiteOrNull(raw.longitude, 180)
+  const located = latitude !== null && longitude !== null
+  return {
+    name,
+    address: str(raw.address)?.trim() || null,
+    latitude: located ? latitude : null,
+    longitude: located ? longitude : null,
+    isNew: raw.isNew === true,
+  }
+}
+
+function toRequester(latitude: unknown, longitude: unknown, accuracy: unknown): ApprovalPlaceMove["requester"] {
+  const lat = finiteOrNull(latitude, 90)
+  const lng = finiteOrNull(longitude, 180)
+  if (lat === null || lng === null) return null
+  const acc = finiteOrNull(accuracy, 100_000)
+  return { latitude: lat, longitude: lng, accuracy: acc !== null && acc >= 0 ? acc : null }
+}
+
+function meters(value: unknown): number | null {
+  const number = finiteOrNull(value, 40_075_000)
+  return number !== null && number >= 0 ? Math.round(number) : null
+}
+
+/** The `workplace` view of a contact-change row (`WORKPLACE_UPSERT`), or undefined from an older server. */
+export function toWorkplaceMove(raw: any): ApprovalPlaceMove | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined
+  const to = toApprovalPlace(raw.to)
+  const from = toApprovalPlace(raw.from)
+  if (!to && !from) return undefined
+  return {
+    kind: "workplace",
+    to,
+    from,
+    requester: raw.requester && typeof raw.requester === "object"
+      ? toRequester(raw.requester.latitude, raw.requester.longitude, raw.requester.accuracy)
+      : null,
+    requesterMeters: meters(raw.requesterToNewMeters),
+  }
+}
+
+/** The `place` of a new-doctor request row, or undefined from an older server. */
+export function toNewDoctorPlace(raw: any): ApprovalPlaceMove | undefined {
+  const to = toApprovalPlace(raw?.place)
+  if (!to) return undefined
+  return {
+    kind: "newDoctor",
+    to,
+    from: null,
+    requester: toRequester(raw?.requesterLatitude, raw?.requesterLongitude, null),
+    requesterMeters: meters(raw?.requesterToPlaceMeters),
+  }
 }
 
 export interface ManagerApprovals {
@@ -62,14 +164,18 @@ export function toApprovals(raw: any): ManagerApprovals {
     reason: str(r?.reason),
     submittedAt: str(r?.submittedAt),
   }))
-  const contactChanges = contactChangesRaw.map((r) => ({
-    id: String(r?.id ?? ""),
-    agentName: str(r?.requestedByAgent?.name) ?? "",
-    primary: [str(r?.contact?.displayName), str(r?.kind)].filter(Boolean).join(" · "),
-    details: payloadSummary(r?.payload),
-    reason: str(r?.reason),
-    submittedAt: str(r?.submittedAt),
-  }))
+  const contactChanges = contactChangesRaw.map((r): ApprovalItem => {
+    const move = r?.kind === "WORKPLACE_UPSERT" ? toWorkplaceMove(r?.workplace) : undefined
+    return {
+      id: String(r?.id ?? ""),
+      agentName: str(r?.requestedByAgent?.name) ?? "",
+      primary: [str(r?.contact?.displayName), str(r?.kind)].filter(Boolean).join(" · "),
+      details: payloadSummary(r?.payload),
+      reason: str(r?.reason),
+      submittedAt: str(r?.submittedAt),
+      ...(move ? { move, subject: str(r?.contact?.displayName) } : {}),
+    }
+  })
 
   return { hrm, routeChanges, customers, contactChanges, total: hrm.length + routeChanges.length + customers.length + contactChanges.length }
 }
@@ -142,6 +248,8 @@ export interface DoctorRequestApproval {
   phone?: string
   notes?: string
   submittedAt?: string
+  /** The clinic of the base or the new place, and how far the agent was from it (servers from 2026-12-02). */
+  move?: ApprovalPlaceMove
 }
 
 const OPEN_DOCTOR_REQUEST = new Set(["SUBMITTED", "IN_REVIEW", "NEEDS_INFO"])
@@ -154,6 +262,7 @@ export function toDoctorRequestApprovals(raw: any): DoctorRequestApproval[] {
       const id = str(request?.id)
       const displayName = str(request?.displayName)?.trim()
       if (!id || !displayName) return null
+      const move = toNewDoctorPlace(request)
       return {
         id,
         agentName: str(request?.requestedByAgent?.name)?.trim() ?? "",
@@ -164,6 +273,7 @@ export function toDoctorRequestApprovals(raw: any): DoctorRequestApproval[] {
         phone: str(request?.phone)?.trim() || undefined,
         notes: str(request?.notes)?.trim() || undefined,
         submittedAt: str(request?.submittedAt),
+        ...(move ? { move } : {}),
       }
     })
     .filter((item): item is DoctorRequestApproval => item !== null)
