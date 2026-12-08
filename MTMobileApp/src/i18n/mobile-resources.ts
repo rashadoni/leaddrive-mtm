@@ -1190,6 +1190,13 @@ export const mobileResources = {
       signOut: "Выйти из аккаунта",
       syncBlocked: "Синхронизация маршрутов ждёт подтверждения доступа от сервера.",
     },
+    // Route Field is for the field (owner, 2026-12-08: «он так и должен работать»):
+    // an office employee who signs in here is sent to LeadDrive Time.
+    useTimeApp: {
+      title: "Учёт рабочего времени — в LeadDrive Time",
+      body: "Route Field — приложение для маршрутов и визитов. Рабочий день отмечайте в приложении LeadDrive Time: войдите туда с тем же номером.",
+      open: "Открыть LeadDrive Time",
+    },
     locationDisclosure: {
       title: "Приложение использует ваше местоположение",
       body: "LeadDrive Route Field собирает данные о местоположении, чтобы записывать ваш маршрут в открытый рабочий день и отмечать визиты к клиентам, — даже когда приложение закрыто или не используется.\n\nМаршрут и отметки визитов видят руководители вашей компании. Запись останавливается, когда вы нажимаете «Перерыв» или «Завершить день».\n\nДальше телефон спросит разрешение на доступ к местоположению.",
@@ -2471,6 +2478,13 @@ export const mobileResources = {
       signOut: "Sign out",
       syncBlocked: "Route sync is waiting for server-confirmed access.",
     },
+    // Route Field is for the field (owner, 2026-12-08: «он так и должен работать»):
+    // an office employee who signs in here is sent to LeadDrive Time.
+    useTimeApp: {
+      title: "Work time is in LeadDrive Time",
+      body: "Route Field is the app for routes and visits. Mark your workday in the LeadDrive Time app: sign in there with the same number.",
+      open: "Open LeadDrive Time",
+    },
     locationDisclosure: {
       title: "The app uses your location",
       body: "LeadDrive Route Field collects location data to record your route during an open workday and to mark your visits to clients, even when the app is closed or not in use.\n\nYour company's managers see the route and the visit marks. Recording stops when you tap «Break» or «End day».\n\nNext, your phone will ask for permission to access location.",
@@ -3749,6 +3763,13 @@ export const mobileResources = {
       refresh: "Girişi yenilə",
       signOut: "Hesabdan çıx",
       syncBlocked: "Marşrut sinxronizasiyası serverin giriş təsdiqini gözləyir.",
+    },
+    // Route Field is for the field (owner, 2026-12-08: «он так и должен работать»):
+    // an office employee who signs in here is sent to LeadDrive Time.
+    useTimeApp: {
+      title: "İş vaxtı — LeadDrive Time tətbiqində",
+      body: "Route Field marşrut və vizitlər üçündür. İş gününü LeadDrive Time tətbiqində qeyd edin: ora eyni nömrə ilə daxil olun.",
+      open: "LeadDrive Time-ı aç",
     },
     locationDisclosure: {
       title: "Tətbiq məkanınızdan istifadə edir",

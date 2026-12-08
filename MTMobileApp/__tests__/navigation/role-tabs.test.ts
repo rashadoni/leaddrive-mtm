@@ -65,8 +65,9 @@ describe("which shell a principal gets", () => {
 
   it("keeps today's screen for a manager the server did not give the team grant", () => {
     expect(shellOf("MANAGER", { capabilities: [], attendance: false })).toEqual({ kind: "blocked", attendance: true, access: "unavailable" })
-    // …and his own attendance tabs, when he has them, exactly as before.
-    expect(shellOf("MANAGER", { capabilities: [] })).toEqual({ kind: "office" })
+    // …and, when he keeps office attendance, the way to LeadDrive Time: Route
+    // Field no longer carries Time's screens (owner, 2026-12-08).
+    expect(shellOf("MANAGER", { capabilities: [] })).toEqual({ kind: "timeApp" })
   })
 
   // The owner's phone, 2026-10-17, build 486: the real server sends a manager
@@ -106,8 +107,10 @@ describe("which shell a principal gets", () => {
       .toEqual({ kind: "blocked", attendance: false, access: "offline" })
   })
 
-  it("keeps the office employee on his own attendance tabs", () => {
-    expect(shellOf("EMPLOYEE", { capabilities: [] })).toEqual({ kind: "office" })
+  // Owner, 2026-12-08: «он так и должен работать» — Route Field is for the
+  // field; an office employee is sent to LeadDrive Time, not given its screens.
+  it("sends the office employee to LeadDrive Time", () => {
+    expect(shellOf("EMPLOYEE", { capabilities: [] })).toEqual({ kind: "timeApp" })
   })
 
   it.each(["ru", "en", "az"] as const)("has a caption for every manager tab in %s", (locale) => {
