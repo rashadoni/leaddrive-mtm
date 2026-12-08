@@ -101,7 +101,7 @@ describe("the order of the tours", () => {
   it("gives the field agent and the manager a tour, and office staff none", () => {
     expect(guideTourForShell("field")).toBe("field")
     expect(guideTourForShell("manager")).toBe("manager")
-    expect(guideTourForShell("office")).toBeNull()
+    expect(guideTourForShell("timeApp")).toBeNull()
     expect(guideTourForShell("blocked")).toBeNull()
   })
 })

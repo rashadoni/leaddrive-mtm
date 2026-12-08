@@ -67,7 +67,7 @@ export function managerTabNames(): readonly ManagerTabName[] {
 export type MainShell =
   | { kind: "field" }
   | { kind: "manager"; tabs: readonly ManagerTabName[] }
-  | { kind: "office" }
+  | { kind: "timeApp" }
   | { kind: "blocked"; attendance: boolean; access: Exclude<RouteFieldAccess, "enabled" | "legacy" | "offline-enabled"> }
 
 /**
@@ -77,7 +77,9 @@ export type MainShell =
  *   grant, the access screen without it.
  * - MANAGER / SUPERVISOR / ADMIN with the team grant: the manager tabs —
  *   without his own workday, also when he has office attendance.
- * - Anyone else with office attendance: the own-attendance tabs, as before.
+ * - Anyone else with office attendance: one screen sending him to LeadDrive
+ *   Time (owner, 2026-12-08: Route Field is for routes and visits; its copy of
+ *   Time's tabs showed an office card to whoever signed in with its number).
  * - Everyone else: the access screen, as before.
  */
 export function mainShell({ agent, data, routeFieldAccess, office }: {
@@ -92,6 +94,6 @@ export function mainShell({ agent, data, routeFieldAccess, office }: {
       : { kind: "blocked", attendance: false, access: routeFieldAccess }
   }
   if (hasManagerShellAccess(data, agent)) return { kind: "manager", tabs: managerTabNames() }
-  if (office) return { kind: "office" }
+  if (office) return { kind: "timeApp" }
   return { kind: "blocked", attendance: true, access: hasRouteFieldAccess(routeFieldAccess) ? "unavailable" : routeFieldAccess }
 }

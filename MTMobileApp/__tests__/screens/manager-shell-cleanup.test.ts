@@ -69,9 +69,11 @@ describe("the manager's shell keeps what a manager uses", () => {
     expect(navigator).not.toContain("OwnWorkday: ")
     const managerBlock = navigator.slice(navigator.indexOf("{managerShell ? ("), navigator.indexOf(") : hasServer ? ("))
     for (const screen of ["OwnRequests", "OwnExplanations", "OwnInbox", "OwnProfile"]) expect(managerBlock).not.toContain(`name="${screen}"`)
-    // The office employee's tabs stay as they were.
-    expect(navigator).toContain('<Tab.Screen name="OwnWorkday" component={withFieldColorScheme(AttendanceWorkdayScreen)}')
-    expect(navigator).toContain('{requests && <Tab.Screen name="OwnRequests" component={withFieldColorScheme(AttendanceRequestsScreen)}')
+    // Owner, 2026-12-08: Route Field is for the field. The office employee
+    // no longer gets LeadDrive Time's tabs here, only the way to Time.
+    expect(navigator).not.toContain('name="OwnWorkday"')
+    expect(navigator).not.toContain("AttendanceWorkdayScreen")
+    expect(navigator).toContain('if (shell.kind === "timeApp") return <UseTimeAppScreen />')
   })
 
   it("İş günü in the office shell: no tracking line, no location card before the company turns it on, no «Profil» for a manager", () => {

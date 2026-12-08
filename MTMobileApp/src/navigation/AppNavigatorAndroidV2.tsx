@@ -42,11 +42,8 @@ import RouteOrganizationHoursFixScreen from "../screens/base/RouteOrganizationHo
 import GpsHistoryScreen from "../screens/gps/GpsHistoryScreen"
 import ProfileScreen from "../screens/profile/ProfileScreen"
 import MoreScreen from "../screens/more/MoreScreen"
-import AttendanceRequestsScreen from "../screens/attendance/AttendanceRequestsScreen"
-import AttendanceWorkdayScreen from "../screens/attendance/AttendanceWorkdayScreen"
-import AttendanceInboxScreen from "../screens/attendance/AttendanceInboxScreen"
-import AttendanceExplanationsScreen from "../screens/attendance/AttendanceExplanationsScreen"
 import { hasOfficeAttendanceAccess } from "../services/attendance-access"
+import UseTimeAppScreen from "../screens/auth/UseTimeAppScreen.android"
 import TeamMessagesScreen from "../screens/more/TeamMessagesScreen"
 import NotificationsScreen from "../screens/more/NotificationsScreen"
 import TodayScreen from "../screens/today/TodayScreen"
@@ -311,18 +308,6 @@ function tabOptions(name: string, label: string, iconOverride?: { active: string
 /** The first-run guide follows the focused screen: a tap step is done when its screen opens. */
 const followRoute = () => useGuideStore.getState().setRoute(currentRouteName())
 
-function OfficeTabs() {
-  const { t } = useTranslation(), insets = useSafeAreaInsets()
-  const requests = useBootstrapStore(state => state.data?.policies.agentPermissions?.attendanceRequests === true)
-  return <Tab.Navigator key="own-attendance-tabs" initialRouteName="OwnWorkday" screenOptions={{ headerShown: false, tabBarActiveTintColor: fieldTheme.color.primaryStrong, tabBarInactiveTintColor: fieldTheme.color.inkMuted, tabBarStyle: { minHeight: TAB_BAR_BASE_HEIGHT + Math.max(insets.bottom, 8), paddingBottom: Math.max(insets.bottom, 8) }, tabBarLabelStyle: styles.tabLabel }}>
-    <Tab.Screen name="OwnWorkday" component={withFieldColorScheme(AttendanceWorkdayScreen)} options={tabOptions("OwnWorkday", t("officeAttendance.workday"), { active: "time", inactive: "time-outline" })} />
-    {requests && <Tab.Screen name="OwnRequests" component={withFieldColorScheme(AttendanceRequestsScreen)} options={tabOptions("OwnRequests", t("attendanceRequests.title"), { active: "document-text", inactive: "document-text-outline" })} />}
-    <Tab.Screen name="OwnExplanations" component={withFieldColorScheme(AttendanceExplanationsScreen)} options={tabOptions("OwnExplanations", t("explanations.tab"), { active: "chatbox-ellipses", inactive: "chatbox-ellipses-outline" })} />
-    <Tab.Screen name="OwnInbox" component={withFieldColorScheme(AttendanceInboxScreen)} options={tabOptions("OwnInbox", t("officeAttendance.inbox"), { active: "notifications", inactive: "notifications-outline" })} />
-    <Tab.Screen name="OwnProfile" component={withFieldColorScheme(ProfileScreen)} options={tabOptions("OwnProfile", t("officeAttendance.profile"), { active: "person", inactive: "person-outline" })} />
-  </Tab.Navigator>
-}
-
 function MainTabs() {
   const { t } = useTranslation()
   const routeFieldAccess = useBootstrapStore((state) => state.routeFieldAccess)
@@ -334,7 +319,8 @@ function MainTabs() {
   // Route Field is disabled; only its own manifest module opens tabs, and the
   // manager tabs open only on the server's team grant (mainShell).
   const shell = mainShell({ agent, data: bootstrap, routeFieldAccess, office })
-  if (shell.kind === "office") return <OfficeTabs />
+  // Route Field is for the field: an office employee is sent to LeadDrive Time.
+  if (shell.kind === "timeApp") return <UseTimeAppScreen />
   if (shell.kind === "blocked") {
     return <RouteFieldAccessScreen attendance={shell.attendance} access={shell.access} />
   }
@@ -512,7 +498,7 @@ export default function AppNavigatorAndroidV2() {
         // remain on a previously-mounted detail screen with stale read data.
         key={managerShell
           ? `manager:${agent?.organizationId}:${agent?.id}`
-          : office ? `own-attendance:${agent?.organizationId}:${agent?.id}` : routeFieldAdmitted ? "route-field-admitted" : "route-field-blocked"}
+          : office ? `time-app:${agent?.organizationId}:${agent?.id}` : routeFieldAdmitted ? "route-field-admitted" : "route-field-blocked"}
         screenOptions={{ headerShown: false }}
       >
         {isLoggedIn ? (
