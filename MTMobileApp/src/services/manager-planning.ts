@@ -36,6 +36,12 @@ export interface PlanningTarget {
   customerId: string
   contactId?: string
   name: string
+  /**
+   * What the doctor treats, from his card (Zeytun, 2026-12-08: «Marşrut
+   * qurarkən həkim ixtisasları görünmür»). Only on a doctor row the server
+   * says it for; the planner shows it under the name.
+   */
+  specialty?: string
   organizationName?: string
   address?: string
   eligible: boolean
@@ -416,12 +422,14 @@ export function toPlanningDetailedRoute(raw: any): PlanningDetailedRoute | null 
       ...(pointStatus ? { pointStatus } : {}),
     }
     if (contactId) {
+      const specialty = str(point?.contact?.specialtyName)
       return [{
         key: planningTargetKey(customerId, contactId),
         kind: "contact",
         customerId,
         contactId,
         name: str(point?.contact?.displayName) ?? str(customer?.name) ?? "",
+        ...(specialty ? { specialty } : {}),
         organizationName: str(customer?.name),
         address: str(customer?.address) ?? str(customer?.city),
         eligible: true,
