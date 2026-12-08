@@ -2572,6 +2572,7 @@ function TargetOption({ target, selected, inRoute = false, unavailable, disabled
       <View style={[styles.targetMark, selected && styles.targetMarkSelected, inRoute && styles.targetMarkInRoute]}><Icon name={inRoute ? "lock-closed" : selected ? "checkmark" : target.kind === "contact" ? "medkit-outline" : "business-outline"} size={20} color={selected ? fieldTheme.color.onColor : fieldTheme.color.primaryStrong} /></View>
       <View style={styles.targetCopy}>
         <Text style={styles.targetName}>{target.name || t("managerShell.planUnnamedTarget")}</Text>
+        {target.kind === "contact" && target.specialty ? <Text style={styles.targetSpecialty}>{target.specialty}</Text> : null}
         <Text style={styles.targetMeta}>{target.kind === "contact" ? target.organizationName || t("managerShell.planNoWorkplace") : target.address || t("managerShell.planAddressMissing")}</Text>
         {doctors?.meta ? <Text style={styles.targetAlsoOn}>{doctors.meta}</Text> : null}
         {otherDays ? <Text style={styles.targetAlsoOn}>{t("managerShell.planAlsoOn", { days: otherDays })}</Text> : null}
@@ -2711,6 +2712,7 @@ function DayPlanEditor({ date, rows, lockedCells, editable, editingPublished = f
                 <View style={styles.dayStopOrder}><Text style={styles.dayStopOrderText}>{index + 1}</Text></View>
                 <View style={styles.dayStopCopy}>
                   <Text style={styles.dayStopName}>{target.name}</Text>
+                  {target.kind === "contact" && target.specialty ? <Text style={styles.dayStopSpecialty}>{target.specialty}</Text> : null}
                   <Text style={styles.dayStopMeta}>{target.organizationName || target.address || t("managerShell.planAddressMissing")}</Text>
                 </View>
                 {locked && editingPublished ? (
@@ -2948,6 +2950,7 @@ const styles = themed(() => StyleSheet.create({
   dayStopCopy: { flex: 1, minWidth: 150, gap: 2 },
   dayStopName: { color: fieldTheme.color.ink, fontSize: 13, lineHeight: 18, fontWeight: "900" },
   dayStopMeta: { color: fieldTheme.color.inkMuted, fontSize: 10, lineHeight: 14 },
+  dayStopSpecialty: { color: fieldTheme.color.primaryStrong, fontSize: 11, lineHeight: 15, fontWeight: "700" },
   dayStopActions: { flexDirection: "row", alignItems: "center", gap: 4 },
   dayStopAction: { width: LAYOUT_TOUCH_TARGETS.compact, height: LAYOUT_TOUCH_TARGETS.compact, alignItems: "center", justifyContent: "center", borderRadius: fieldTheme.radius.md, backgroundColor: fieldTheme.color.surface },
   dayStopRemove: { backgroundColor: fieldTheme.color.dangerSoft },
@@ -2991,6 +2994,7 @@ const styles = themed(() => StyleSheet.create({
   targetCopy: { flex: 1, gap: 2 },
   targetName: { color: fieldTheme.color.ink, fontSize: 14, fontWeight: "900" },
   targetMeta: { color: fieldTheme.color.inkMuted, fontSize: 11, lineHeight: 16 },
+  targetSpecialty: { color: fieldTheme.color.primaryStrong, fontSize: 12, lineHeight: 16, fontWeight: "700" },
   targetProblem: { color: fieldTheme.color.danger, fontSize: 11, fontWeight: "800" },
   targetAction: { color: fieldTheme.color.primaryStrong, fontSize: 11, fontWeight: "900" },
   targetActionSelected: { color: fieldTheme.color.danger },

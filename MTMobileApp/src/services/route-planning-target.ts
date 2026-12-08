@@ -58,12 +58,14 @@ export function toRoutePlanningTarget(raw: unknown, date: string): PlanningTarge
     const contactId = text(source.contactId)
     if (!contactId) return null
     const clinicChoices = contactClinicChoices(source.workplaces)
+    const specialty = text(source.specialty)
     return {
       key: `contact:${contactId}`,
       kind: "contact",
       customerId,
       contactId,
       name: text(source.name) ?? "",
+      ...(specialty ? { specialty } : {}),
       organizationName: text(source.organizationName),
       address: text(source.address),
       eligible: true,

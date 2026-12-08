@@ -52,6 +52,16 @@ describe("Route Field planning target projection", () => {
     expect(planningTargetForDate(contact!, "2026-08-31")).toBeNull()
   })
 
+  // Zeytun, 2026-12-08: «Marşrut qurarkən həkim ixtisasları görünmür».
+  it("keeps a doctor's specialty, and leaves it out when there is none", () => {
+    const gastro = toRoutePlanningTarget({ kind: "contact", contactId: "c-1", customerId: "k-1", name: "Dr. Gastro", specialty: " Qastroenteroloq " }, "2026-08-30")
+    const blank = toRoutePlanningTarget({ kind: "contact", contactId: "c-2", customerId: "k-1", name: "Dr. Blank", specialty: "  " }, "2026-08-30")
+    const clinic = toRoutePlanningTarget({ kind: "organization", customerId: "k-1", name: "Clinic", specialty: "Must not project" }, "2026-08-30")
+    expect(gastro?.specialty).toBe("Qastroenteroloq")
+    expect(blank && "specialty" in blank).toBe(false)
+    expect(clinic && "specialty" in clinic).toBe(false)
+  })
+
   it("rejects malformed, broad-catalog and incomplete payloads", () => {
     expect(toRoutePlanningTarget({ id: "legacy-org", name: "Legacy" }, "2026-08-30")).toBeNull()
     expect(toRoutePlanningTarget({ kind: "organization", customerId: "customer-1" }, "2026/08/30")).toBeNull()
