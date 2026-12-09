@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   ActivityIndicator,
   AppState,
+  BackHandler,
   Modal,
   Pressable,
   RefreshControl,
@@ -423,7 +424,8 @@ export default function PlanningWorkspaceCore({
   const [targetTypeId, setTargetTypeId] = useState("")
   const [targetSearch, setTargetSearch] = useState(initialTarget?.name ?? "")
   // A clinic opened for its doctors: «выбор клиники — чтоб выбрать там врачей».
-  const [clinicFocus, setClinicFocus] = useState<{ target: PlanningTarget } | null>(null)
+  // `search` is what the list was searched with before: «Geri» brings it back.
+  const [clinicFocus, setClinicFocus] = useState<{ target: PlanningTarget; search: string } | null>(null)
   // A doctor who works in several clinics: the agent picks where to plan him
   // (Zeytun, 2026-11-13). The server sent the clinics the save will accept.
   const [clinicChoice, setClinicChoice] = useState<PlanningTarget | null>(null)
@@ -839,10 +841,29 @@ export default function PlanningWorkspaceCore({
   }
   const openClinicDoctors = (target: PlanningTarget): boolean => {
     if (!opensClinicDoctors(target)) return false
-    setClinicFocus({ target })
+    setClinicFocus({ target, search: targetSearch })
     setTargetSearch("")
     return true
   }
+  /**
+   * Back from a clinic's doctors to the list the agent came from, with what he
+   * had searched (Zeytun 2026-12-09: the phone's own «back» closed the whole
+   * planner, and the search was gone).
+   */
+  const closeClinicDoctors = useCallback(() => {
+    const search = clinicFocus?.search ?? ""
+    setClinicFocus(null)
+    setTargetSearch(search)
+    setDebouncedSearch(search)
+  }, [clinicFocus])
+  useEffect(() => {
+    if (!clinicFocus) return undefined
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      closeClinicDoctors()
+      return true
+    })
+    return () => subscription.remove()
+  }, [clinicFocus, closeClinicDoctors])
 
   const toggleTarget = (target: PlanningTarget) => {
     if (saving || copying) return
@@ -1971,11 +1992,11 @@ export default function PlanningWorkspaceCore({
               <View style={styles.clinicBanner} testID="planning-clinic-doctors">
                 <Icon name="business-outline" size={19} color={fieldTheme.color.primaryStrong} />
                 <Text style={styles.clinicBannerText}>{selfCopy.clinicDoctors.replace("{{name}}", clinicFocus.target.name)}</Text>
-                <Pressable testID="planning-clinic-back" accessibilityRole="button" onPress={() => setClinicFocus(null)} style={({ pressed }) => [styles.clinicBannerButton, pressed && styles.pressed]}>
+                <Pressable testID="planning-clinic-back" accessibilityRole="button" onPress={closeClinicDoctors} style={({ pressed }) => [styles.clinicBannerButton, pressed && styles.pressed]}>
                   <Text style={styles.clinicBannerButtonText}>{selfCopy.clinicBack}</Text>
                 </Pressable>
                 {!loadingTargets && !targetError && targetResults.length === 0 && !hasMoreTargets ? (
-                  <Pressable testID="planning-clinic-add-itself" accessibilityRole="button" onPress={() => { const clinic = clinicFocus.target; setClinicFocus(null); toggleTarget(clinic) }} style={({ pressed }) => [styles.clinicBannerButton, pressed && styles.pressed]}>
+                  <Pressable testID="planning-clinic-add-itself" accessibilityRole="button" onPress={() => { const clinic = clinicFocus.target; closeClinicDoctors(); toggleTarget(clinic) }} style={({ pressed }) => [styles.clinicBannerButton, pressed && styles.pressed]}>
                     <Text style={styles.clinicBannerButtonText}>{selfCopy.clinicAddItself}</Text>
                   </Pressable>
                 ) : null}
