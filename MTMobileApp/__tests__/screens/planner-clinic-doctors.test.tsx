@@ -6,6 +6,7 @@
  */
 import React from "react"
 import TestRenderer, { act } from "react-test-renderer"
+import { BackHandler } from "react-native"
 import type { PlanningTarget } from "../../src/services/manager-planning"
 import { planningTodayKey, shiftPlanningDateKey } from "../../src/services/manager-planning"
 
@@ -156,6 +157,38 @@ describe("«Klinikalar» opens a clinic's doctors", () => {
     await press(byTestIdPress(tree, "planning-clinic-back"))
     expect(has(tree, "planning-clinic-doctors")).toBe(false)
     expect(screenText(tree)).toContain("Klinika 9")
+  })
+
+  // Zeytun 2026-12-09: the phone's own «back» on a clinic's doctors closed
+  // the whole planner, and what the agent had searched was gone.
+  it("goes back to the list it came from — with the search — on the phone's own «back», not out of the planner", async () => {
+    let handlers: Array<() => boolean | null | undefined> = []
+    const spy = jest.spyOn(BackHandler, "addEventListener").mockImplementation((_event, handler) => {
+      handlers.push(handler)
+      return { remove: () => { handlers = handlers.filter((known) => known !== handler) } }
+    })
+    try {
+      const tree = await open({ loadTargets, clinicDoctors: true })
+      await press(tab(tree, "Klinikalar"))
+      const search = () => tree.root.findAll((node) => node.props.returnKeyType === "search" && typeof node.props.onChangeText === "function", { deep: false })[0]
+      await act(async () => { search().props.onChangeText("Klinika 3") })
+      await debounce()
+      await press(button(tree, "Klinika 3"))
+      expect(has(tree, "planning-clinic-doctors")).toBe(true)
+      expect(search().props.value).toBe("")
+
+      let kept = false
+      await act(async () => { kept = [...handlers].reverse().some((handler) => handler() === true) })
+      await debounce()
+      expect(kept).toBe(true)
+      expect(has(tree, "planning-clinic-doctors")).toBe(false)
+      expect(search().props.value).toBe("Klinika 3")
+      expect(loadTargets).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "organization", search: "Klinika 3" }), expect.anything())
+      // Nothing left to go back to inside: the phone's «back» is the screen's again.
+      expect(handlers).toHaveLength(0)
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it("adds a clinic with no doctors as itself, when asked", async () => {
