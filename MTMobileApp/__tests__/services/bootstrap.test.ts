@@ -350,6 +350,19 @@ describe("bootstrap policies — pharmacy promotions", () => {
   })
 })
 
+describe("bootstrap policies — the company's specialties", () => {
+  const specialties = (raw: unknown) => toBootstrap(raw).policies.contactSpecialties
+
+  it("keeps the list «Yeni həkim» picks the specialty from", () => {
+    expect(specialties({ policies: { contactSpecialties: ["Terapevt", "Pediatr"] } })).toEqual(["Terapevt", "Pediatr"])
+  })
+
+  it("has none from an older server, so the field stays free text", () => {
+    expect(specialties({ policies: {} })).toBeUndefined()
+    expect(specialties({ policies: { contactSpecialties: [] } })).toBeUndefined()
+  })
+})
+
 describe("bootstrap policies — client classes", () => {
   const classes = (raw: unknown) => toBootstrap(raw).policies.contactClasses
 

@@ -26,6 +26,14 @@ describe("mobile new doctor request", () => {
     expect(api).toContain("requesterLatitude?: number")
   })
 
+  // Owner 2026-12-09, Saida: typed «Ter», no «Terapevt» came.
+  it("picks the specialty from the company's list, free text only without one", () => {
+    expect(screen).toContain("state.data?.policies?.contactSpecialties")
+    expect(screen).toContain("{specialtyList.length > 0 ? (")
+    expect(screen).toContain("specialtySuggestions(list, value)")
+    expect(screen).toContain("listedSpecialty(specialtyList, form.specialtyName) ?? (form.specialtyName.trim() || null)")
+  })
+
   it("tells the agent in words when the clinic is outside his scope", () => {
     expect(screen).toContain('const message = failure === "invalidPlace" ? copy.invalidPlace : failure === "keyReused" ? copy.keyReused : raw')
     expect(screen).toContain("Эта клиника вам недоступна.")

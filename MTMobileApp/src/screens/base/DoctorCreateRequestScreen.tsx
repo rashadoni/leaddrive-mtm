@@ -30,6 +30,8 @@ import {
 } from "../../services/workplace-place"
 import type { LocationFixReading } from "./organization-location-fix-model"
 import WorkplacePlacePicker from "../../components/WorkplacePlacePicker"
+import { useBootstrapStore } from "../../store/bootstrap"
+import { listedSpecialty, specialtySuggestions } from "../../services/doctor-specialty"
 import { fieldTheme, themed } from "../../theme/fieldTheme"
 import { isTabletWidth } from "../../theme/layoutBreakpoints"
 
@@ -39,6 +41,9 @@ const COPY = {
     hint: "После проверки дублей заявка уйдёт менеджеру. Врач появится в приложении только после одобрения.",
     name: "Имя и фамилия *",
     specialty: "Специальность",
+    specialtySearch: "Начните вводить: Тер…",
+    specialtyMore: "и ещё {{count}} — уточните",
+    specialtyNotListed: "Такой специальности нет в списке компании — выберите из списка или менеджер уточнит.",
     phone: "Телефон",
     where: "Где работает *",
     notes: "Заметки",
@@ -56,7 +61,9 @@ const COPY = {
   az: {
     title: "Yeni həkim",
     hint: "Dubl yoxlamasından sonra sorğu menecerə gedəcək. Həkim yalnız təsdiqdən sonra tətbiqdə görünəcək.",
-    name: "Ad və soyad *", specialty: "İxtisas", phone: "Telefon", where: "Harada işləyir *", notes: "Qeydlər",
+    name: "Ad və soyad *", specialty: "İxtisas", phone: "Telefon",
+    specialtySearch: "Yazmağa başlayın: Ter…", specialtyMore: "və daha {{count}} — dəqiqləşdirin",
+    specialtyNotListed: "Bu ixtisas şirkətin siyahısında yoxdur — siyahıdan seçin, ya da menecer dəqiqləşdirəcək.", where: "Harada işləyir *", notes: "Qeydlər",
     submit: "Menecerə göndər", required: "Həkimin adını və soyadını göstərin.", success: "Sorğu göndərildi",
     invalidPlace: "Bu klinika sizə əlçatan deyil. Başqasını seçin və ya yeni yer göstərin.",
     keyReused: "Deyəsən, sorğu artıq gedib. Yenidən göndərməzdən əvvəl «Həkim üçün sorğularım»a baxın.",
@@ -67,7 +74,9 @@ const COPY = {
   en: {
     title: "New doctor",
     hint: "After duplicate checking, the request goes to the manager. The doctor appears in the app only after approval.",
-    name: "Full name *", specialty: "Specialty", phone: "Phone", where: "Where the doctor works *", notes: "Notes",
+    name: "Full name *", specialty: "Specialty", phone: "Phone",
+    specialtySearch: "Start typing: Ther…", specialtyMore: "and {{count}} more — keep typing",
+    specialtyNotListed: "This specialty is not on the company's list — pick one from the list, or the manager will check.", where: "Where the doctor works *", notes: "Notes",
     submit: "Send to manager", required: "Enter the doctor's full name.", success: "Request sent",
     invalidPlace: "This clinic is not available to you. Pick another one or name a new place.",
     keyReused: "The request seems to have gone already. Check «My doctor requests» before sending again.",
@@ -105,6 +114,53 @@ function Field({ label, value, onChangeText, multiline = false, keyboardType }: 
   )
 }
 
+/** «İxtisas»: what is typed narrows the company's list; a tap puts that name in the field. */
+function SpecialtyPick({ label, placeholder, moreText, notListed, list, value, onChange }: {
+  label: string
+  placeholder: string
+  moreText: string
+  notListed: string
+  list: readonly string[]
+  value: string
+  onChange: (value: string) => void
+}) {
+  const chosen = listedSpecialty(list, value)
+  const { shown, more } = specialtySuggestions(list, value)
+  return (
+    <View style={styles.field}>
+      <Text style={styles.label}>{label}</Text>
+      <View>
+        <TextInput
+          value={value}
+          onChangeText={onChange}
+          placeholder={placeholder}
+          placeholderTextColor={fieldTheme.color.inkMuted}
+          autoCorrect={false}
+          style={[styles.input, styles.inputWithIcon, chosen && styles.inputChosen]}
+          testID="doctor-create-specialty"
+        />
+        {value ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="×" hitSlop={10} onPress={() => onChange("")} style={styles.clear} testID="doctor-create-specialty-clear">
+            <Icon name={chosen ? "checkmark-circle" : "close-circle"} size={22} color={chosen ? fieldTheme.color.primaryStrong : fieldTheme.color.inkMuted} />
+          </Pressable>
+        ) : null}
+      </View>
+      {shown.length > 0 ? (
+        <View style={styles.chips} testID="doctor-create-specialties">
+          {shown.map((name) => (
+            <Pressable key={name} accessibilityRole="button" onPress={() => onChange(name)} style={({ pressed }) => [styles.chip, pressed && styles.pressed]}>
+              <Text style={styles.chipText}>{name}</Text>
+            </Pressable>
+          ))}
+          {more > 0 ? <Text style={styles.muted}>{moreText.replace("{{count}}", String(more))}</Text> : null}
+        </View>
+      ) : !chosen && value.trim() ? (
+        <Text style={styles.muted} testID="doctor-create-specialty-not-listed">{notListed}</Text>
+      ) : null}
+    </View>
+  )
+}
+
 export default function DoctorCreateRequestScreen() {
   const navigation = useNavigation()
   const { i18n, t } = useTranslation()
@@ -120,6 +176,8 @@ export default function DoctorCreateRequestScreen() {
   const [place, setPlace] = useState<WorkplacePlaceChoice>(EMPTY_WORKPLACE_PLACE_CHOICE)
   const [rough, setRough] = useState<LocationFixReading | null>(null)
   const [saving, setSaving] = useState(false)
+  // The company's specialties (bootstrap); none from an older server — free text as before.
+  const specialtyList = useBootstrapStore((state) => state.data?.policies?.contactSpecialties) ?? []
   const [error, setError] = useState("")
 
   useEffect(() => {
@@ -149,7 +207,8 @@ export default function DoctorCreateRequestScreen() {
       const response = await api.submitDoctorCreateRequest({
         idempotencyKey: idempotencyKey.current,
         displayName: form.displayName.trim(),
-        specialtyName: form.specialtyName.trim() || null,
+        // Typed exactly as one of the list, in any case: sent as the company writes it.
+        specialtyName: listedSpecialty(specialtyList, form.specialtyName) ?? (form.specialtyName.trim() || null),
         phone: form.phone.trim() || null,
         ...doctorPlaceFields(place, sentRequester.current),
         notes: form.notes.trim() || null,
@@ -203,7 +262,19 @@ export default function DoctorCreateRequestScreen() {
         </View>
         <View style={[styles.card, tablet && styles.cardTablet]}>
           <Field label={copy.name} value={form.displayName} onChangeText={set("displayName")} />
-          <Field label={copy.specialty} value={form.specialtyName} onChangeText={set("specialtyName")} />
+          {specialtyList.length > 0 ? (
+            <SpecialtyPick
+              label={copy.specialty}
+              placeholder={copy.specialtySearch}
+              moreText={copy.specialtyMore}
+              notListed={copy.specialtyNotListed}
+              list={specialtyList}
+              value={form.specialtyName}
+              onChange={set("specialtyName")}
+            />
+          ) : (
+            <Field label={copy.specialty} value={form.specialtyName} onChangeText={set("specialtyName")} />
+          )}
           <Field label={copy.phone} value={form.phone} onChangeText={set("phone")} keyboardType="phone-pad" />
           <View style={styles.field}>
             <Text style={styles.label}>{copy.where}</Text>
@@ -235,6 +306,13 @@ const styles = themed(() => StyleSheet.create({
   field: { gap: 6 },
   label: { color: fieldTheme.color.ink, fontSize: 13, fontWeight: "800" },
   input: { minHeight: 48, borderWidth: 1, borderColor: fieldTheme.color.border, borderRadius: 14, paddingHorizontal: 14, color: fieldTheme.color.ink, backgroundColor: fieldTheme.color.canvas, fontSize: 15 },
+  inputWithIcon: { paddingRight: 44 },
+  inputChosen: { borderColor: fieldTheme.color.primary },
+  clear: { position: "absolute", right: 12, top: 0, bottom: 0, justifyContent: "center" },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
+  chip: { minHeight: 44, justifyContent: "center", paddingHorizontal: 15, borderRadius: fieldTheme.radius.pill, borderWidth: 1, borderColor: fieldTheme.color.border, backgroundColor: fieldTheme.color.canvas },
+  chipText: { color: fieldTheme.color.ink, fontSize: 14, fontWeight: "800" },
+  muted: { color: fieldTheme.color.inkMuted, fontSize: 13 },
   multiline: { minHeight: 96, paddingTop: 13, textAlignVertical: "top" },
   error: { color: fieldTheme.color.danger, fontSize: 13, lineHeight: 18 },
   submit: { minHeight: 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9, borderRadius: 15, backgroundColor: fieldTheme.color.primary },
