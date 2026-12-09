@@ -1,5 +1,6 @@
 import { ROUTE_FIELD_PROFILE, type RouteFieldStream } from "../runtime/route-field-profile"
 import { parseContactClasses, type ContactClass } from "../lib/contact-classes"
+import { parseContactSpecialties } from "./doctor-specialty"
 import { parseAgentPermissions } from "../lib/agent-permissions"
 
 /**
@@ -151,6 +152,12 @@ export interface BootstrapPolicies {
    * in `lib/contact-classes`, which fall back to A–D.
    */
   contactClasses?: ContactClass[]
+  /**
+   * The organization's specialties, as the web card offers them: «Yeni həkim»
+   * picks the doctor's specialty from it. Absent on an older server — the
+   * field stays free text (services/doctor-specialty.ts).
+   */
+  contactSpecialties?: string[]
   /**
    * The organization's switches for what an agent may do, one boolean per
    * function. Absent on a server that does not send them yet; read it only
@@ -465,6 +472,7 @@ export function toBootstrap(raw: any): BootstrapData {
       // Known classes only; anything else (older server, junk) stays
       // undefined and the app keeps offering A–D.
       contactClasses: parseContactClasses(record(raw?.policies)?.contactClasses),
+      contactSpecialties: parseContactSpecialties(record(raw?.policies)?.contactSpecialties),
       // Boolean answers only; anything else stays undefined and hides nothing.
       agentPermissions: parseAgentPermissions(record(raw?.policies)?.agentPermissions),
       // Strict `=== true`: a button the server would answer with "not found"
