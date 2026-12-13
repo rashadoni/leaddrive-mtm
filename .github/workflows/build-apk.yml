@@ -28,6 +28,11 @@ permissions:
 
 jobs:
   build-apk:
+    # A push to claude/** already builds and publishes this very commit; its pull
+    # request built it a second time (owner, 2026-12-13: the account runs 20 jobs
+    # at once for all repositories). Any other branch, and a fork, is still built
+    # here. Not a required check: those are `scope` and `tests` of ci.yml.
+    if: ${{ github.event_name != 'pull_request' || !startsWith(github.head_ref, 'claude/') || github.event.pull_request.head.repo.full_name != github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults:
