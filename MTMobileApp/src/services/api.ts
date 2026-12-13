@@ -781,6 +781,9 @@ class ApiClient {
   getAttendanceQuota(month: string, guard: () => void) {
     return this.request(`/mobile/route-field/attendance/request-limits?month=${encodeURIComponent(month)}`, {}, 20_000, 2, guard)
   }
+  getAttendanceLeave(range: { from: string; to: string } | null, guard: () => void) {
+    return this.request(`/mobile/route-field/attendance/leave${range ? `?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}` : ""}`, {}, 20_000, 2, guard)
+  }
   submitAttendanceRequest(input: import("./attendance-contract").AttendanceInput, guard: () => void) {
     return this.request("/mobile/route-field/attendance/requests", { method: "POST", body: JSON.stringify(input) }, 20_000, 2, guard)
   }

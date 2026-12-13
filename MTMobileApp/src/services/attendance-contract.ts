@@ -20,6 +20,11 @@ export type AttendanceQuota = {
   usedMinutes: number; usedRequests: number; remainingMinutes: number; remainingRequests: number
   approval?: AttendanceApprovalRoute
 }
+/** The employee's own annual leave (leaddrive-v2 `leave-store.ts` `readOwnLeave`); days are null while HR has not recorded the hire date. */
+export type AttendanceLeave = {
+  balance: { remainingDays: number | null }
+  preview: { days: number; holidays: string[]; before: number | null; after: number | null } | null
+}
 /** Calendar days a whole-day request covers, both ends counted; null while a date is incomplete or the end comes first. */
 export function attendanceCalendarDays(startDate: string, endDate: string): number | null {
   if (!attendanceDate(startDate) || !attendanceDate(endDate) || endDate < startDate) return null
