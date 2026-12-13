@@ -5,7 +5,7 @@ import { mayUseOwnAttendanceRequests } from "./attendance-access"
 import { useAuthStore } from "../store/auth"
 import { useBootstrapStore } from "../store/bootstrap"
 import { allOutboxOperations, enqueueOutboxOperation, persistAttendanceDocuments, removeUnqueuedAttendanceDocuments, type OutboxOperation, type OutboxPushResult } from "./outbox"
-import { attendanceUuid, validAttendanceInput, type AttendanceDocument, type AttendanceInput, type AttendanceQuota, type AttendanceRequest } from "./attendance-contract"
+import { attendanceUuid, validAttendanceInput, type AttendanceDocument, type AttendanceInput, type AttendanceLeave, type AttendanceQuota, type AttendanceRequest } from "./attendance-contract"
 
 const cacheKey = (scope: string) => `@mtm_attendance_requests_v1:${scope}`
 type Cached = { items: AttendanceRequest[]; nextCursor: string | null; updatedAt: string | null }
@@ -118,6 +118,15 @@ export async function loadAttendanceQuota(scope: string, month: string): Promise
     if (response?.success !== true || response.data?.month !== month) throw new Error("ATTENDANCE_RESPONSE_INVALID")
     return response.data
   } catch (error) { return handleFailure(scope, error) }
+}
+/** A hint on the form, never a condition of sending: null when the CRM is older than this screen, unreachable or unwilling. */
+export async function loadAttendanceLeave(scope: string, range: { from: string; to: string } | null): Promise<AttendanceLeave | null> {
+  try {
+    attendanceGuard(scope)
+    const response = await api.getAttendanceLeave(range, () => attendanceGuard(scope))
+    attendanceGuard(scope)
+    return response?.success === true && response.data?.balance ? response.data : null
+  } catch { return null }
 }
 export async function keepAttendanceDocument(scope: string, capturedPath: string): Promise<AttendanceDocument> {
   attendanceGuard(scope)

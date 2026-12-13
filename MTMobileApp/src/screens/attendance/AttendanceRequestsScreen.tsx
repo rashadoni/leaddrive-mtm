@@ -12,8 +12,8 @@ import { useAuthStore } from "../../store/auth"
 import { useBootstrapStore } from "../../store/bootstrap"
 import { mayUseOwnAttendanceRequests } from "../../services/attendance-access"
 import { getOfflineScope } from "../../services/offline-scope"
-import { ATTENDANCE_KINDS, attendanceApprovalSentence, attendanceCalendarDays, attendanceDate, attendanceErrorKey, attendanceNeedsHours, attendanceUuid, validAttendanceInput, type AttendanceDocument, type AttendanceInput, type AttendanceKind, type AttendanceQuota, type AttendanceRequest } from "../../services/attendance-contract"
-import { attendanceAccessDenied, attendanceGuard, attendanceQueued, attendanceScope, cachedAttendanceRequests, clearAttendanceCache, discardAttendanceDraftDocuments, keepAttendanceDocument, loadAttendanceQuota, loadAttendanceRequests, queueAttendanceCancellation, queueAttendanceRequest } from "../../services/attendance-requests"
+import { ATTENDANCE_KINDS, attendanceApprovalSentence, attendanceCalendarDays, attendanceDate, attendanceErrorKey, attendanceNeedsHours, attendanceUuid, validAttendanceInput, type AttendanceDocument, type AttendanceInput, type AttendanceKind, type AttendanceLeave, type AttendanceQuota, type AttendanceRequest } from "../../services/attendance-contract"
+import { attendanceAccessDenied, attendanceGuard, attendanceQueued, attendanceScope, cachedAttendanceRequests, clearAttendanceCache, discardAttendanceDraftDocuments, keepAttendanceDocument, loadAttendanceLeave, loadAttendanceQuota, loadAttendanceRequests, queueAttendanceCancellation, queueAttendanceRequest } from "../../services/attendance-requests"
 import { retryOutboxConflict, type OutboxOperation } from "../../services/outbox"
 import { runMobileSync } from "../../services/sync-engine"
 import { ask } from "../../services/app-feedback"
@@ -57,6 +57,7 @@ export default function AttendanceRequestsScreen({ route }: { route?: { params?:
   const [items, setItems] = useState<AttendanceRequest[]>([])
   const [queued, setQueued] = useState<OutboxOperation[]>([])
   const [quota, setQuota] = useState<AttendanceQuota | null>(null)
+  const [leave, setLeave] = useState<{ key: string; value: AttendanceLeave | null } | null>(null), [leaveDays, setLeaveDays] = useState<number | null>(null)
   const [nextCursor, setNextCursor] = useState<string | null>(null)
   const [updatedAt, setUpdatedAt] = useState<string | null>(null)
   const [offline, setOffline] = useState(false)
@@ -85,7 +86,7 @@ export default function AttendanceRequestsScreen({ route }: { route?: { params?:
   const month = attendanceDate(draft.startDate) ? draft.startDate.slice(0, 7) : today(bootstrap?.timezone ?? null).slice(0, 7)
   const clear = useCallback(() => {
     lifecycle.current += 1; releaseDraft(); busyRef.current = false
-    setBusy(false); setLoading(false); setItems([]); setQueued([]); setQuota(null); setNextCursor(null); setUpdatedAt(null); setDocuments([]); setEditing(false); setCamera(false)
+    setBusy(false); setLoading(false); setItems([]); setQueued([]); setQuota(null); setLeave(null); setLeaveDays(null); setNextCursor(null); setUpdatedAt(null); setDocuments([]); setEditing(false); setCamera(false)
     setSuggestedCorrection(null); setFilter("all"); setKindChosen(false); setKindPicked(false)
   }, [releaseDraft])
   const load = useCallback(async (more = false) => {
@@ -131,6 +132,25 @@ export default function AttendanceRequestsScreen({ route }: { route?: { params?:
     return () => { mounted.current = false; lifecycle.current += 1; epoch.current += 1; releaseDraft() }
   }, [agent?.id, agent?.organizationId, server, allowed, clear, releaseDraft, bootstrap?.timezone])
   useEffect(() => { setQuota(null); void loadRef.current() }, [month])
+  // «21 → 15» before sending (owner's mockup of leave, 2026-12-12): what these dates leave of the
+  // balance. The answer belongs to the dates it was asked for; an older one never shows under new dates.
+  const leaveKey = editing && kindChosen && draft.kind === "ANNUAL_LEAVE" && draft.unit === "DAYS" && attendanceCalendarDays(draft.startDate, draft.endDate) !== null ? `${draft.startDate}:${draft.endDate}` : null
+  useEffect(() => {
+    if (!leaveKey || !allowed || denied) return
+    let scope: string, current = true
+    try { scope = attendanceScope() } catch { return }
+    const [from, to] = leaveKey.split(":")
+    const timer = setTimeout(() => { void loadAttendanceLeave(scope, { from, to }).then(value => { if (current && getOfflineScope() === scope) setLeave({ key: leaveKey, value }) }) }, 300)
+    return () => { current = false; clearTimeout(timer) }
+  }, [leaveKey, allowed, denied])
+  // The list says what is left today; it is read again whenever the list itself is.
+  useEffect(() => {
+    if (!updatedAt || !allowed || denied) return
+    let scope: string, current = true
+    try { scope = attendanceScope() } catch { return }
+    void loadAttendanceLeave(scope, null).then(value => { if (current && getOfflineScope() === scope) setLeaveDays(value?.balance.remainingDays ?? null) })
+    return () => { current = false }
+  }, [updatedAt, allowed, denied])
   const correction = route?.params?.correction
   useEffect(() => {
     if (!allowed || denied || !correction || consumedCorrection.current === correction.requestKey) return
@@ -255,6 +275,18 @@ export default function AttendanceRequestsScreen({ route }: { route?: { params?:
     <Text style={styles.body}>{quota ? t("attendanceRequests.quotaRemaining", { hours: Math.floor(quota.remainingMinutes / 60), minutes: quota.remainingMinutes % 60, count: quota.remainingRequests }) : t("attendanceRequests.quotaUnavailable")}</Text>
     <Text style={styles.caption}>{t("attendanceRequests.quotaHint")}</Text>
   </View>
+  const leaveAnswer = leaveKey && leave?.key === leaveKey ? leave.value : null, preview = leaveAnswer?.preview
+  const dayMonth = (date: string) => `${date.slice(8, 10)}.${date.slice(5, 7)}`
+  const days = (value: number) => String(Math.round(value * 100) / 100)
+  const leaveContent = leaveAnswer && preview ? <View testID="attendance-leave" accessibilityLiveRegion="polite" style={styles.quota}>
+    <Text style={styles.label}>{t("attendanceRequests.leave.title")}</Text>
+    {preview.before === null || preview.after === null ? <Text style={styles.body}>{t("attendanceRequests.leave.unknown")}</Text> : <>
+      <Text testID="attendance-leave-after" style={styles.subtitle}>{t("attendanceRequests.leave.after", { before: days(preview.before), after: days(preview.after) })}</Text>
+      {preview.after < 0 && <Text testID="attendance-leave-short" style={styles.notice}>{t("attendanceRequests.leave.short", { days: days(-preview.after) })}</Text>}
+      <Text style={styles.caption}>{t("attendanceRequests.leave.takes", { days: days(preview.days) })}</Text>
+    </>}
+    {preview.holidays.length > 0 && <Text style={styles.caption}>{t("attendanceRequests.leave.holidays", { dates: preview.holidays.map(dayMonth).join(", ") })}</Text>}
+  </View> : null
   const visibleItems = rhythm && filter === "waiting" ? items.filter(item => item.status === "PENDING" || queued.some(operation => operation.op === "update" && operation.data.id === item.id)) : items
   return (
     <ScrollView ref={scroll} style={styles.screen} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.scroll, { paddingTop: headerTop, paddingBottom: bottom }]}>
@@ -287,6 +319,10 @@ export default function AttendanceRequestsScreen({ route }: { route?: { params?:
           {rhythm && !editing && <TimeFilters testID="attendance-filter" value={filter} onChange={setFilter} options={[
             { value: "all", label: t("attendanceRhythm.allRequests") }, { value: "waiting", label: t("attendanceRhythm.waiting") },
           ]} />}
+          {!editing && leaveDays !== null && <View testID="attendance-leave-now" style={styles.quota}>
+            <Text style={styles.label}>{t("attendanceRequests.leave.title")}</Text>
+            <Text style={styles.subtitle}>{t("attendanceRequests.leave.now", { days: days(leaveDays) })}</Text>
+          </View>}
           {rhythm ? <AttendanceDisclosure title={t("attendanceRhythm.hourlyLimit")} icon="time-outline" controlID="attendance-quota-disclosure">{quotaContent}</AttendanceDisclosure> : quotaContent}
           {editing && <View style={styles.form} testID="attendance-form">
             {!rhythm && <Text style={styles.subtitle}>{t("attendanceRequests.new")}</Text>}
@@ -315,6 +351,7 @@ export default function AttendanceRequestsScreen({ route }: { route?: { params?:
             {rhythm && errorKey === "attendanceRequests.invalid" && draft.endDate < draft.startDate && <Text accessibilityRole="alert" style={styles.error}>{t("attendanceRhythm.dateOrder")}</Text>}
             {draft.kind === "TIME_CORRECTION" && <Text style={styles.caption}>{t("attendanceRequests.correctionDateHint")}</Text>}
             {draft.unit === "DAYS" && draft.kind !== "TIME_CORRECTION" && calendarDays !== null && <Text testID="attendance-calendar-days" style={styles.caption}>{t("attendanceRequests.calendarDays", { count: calendarDays })}</Text>}
+            {leaveContent}
             {draft.unit === "HOURS" && <><Text style={styles.caption}>{t("attendanceRequests.timezone", { timezone: bootstrap?.timezone ?? "—" })}</Text><View style={styles.fields}>{field("startTime", t("attendanceRequests.startTime"), "HH:mm")}{field("endTime", t("attendanceRequests.endTime"), "HH:mm")}</View></>}
             {field("reason", t("attendanceRequests.reason"))}
             <Text style={styles.label}>{t("attendanceRequests.documents")}</Text>
