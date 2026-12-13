@@ -1120,7 +1120,7 @@
       "title": "Məzuniyyət qalığınız",
       "now": "{{days}} gün qalıb",
       "after": "{{before}} gündən {{after}} gün qalacaq",
-      "short": "{{count}} gün çatmır. Müraciəti göndərə bilərsiniz, qərarı HR verəcək.",
+      "short": "{{days}} gün çatmır. Müraciəti göndərə bilərsiniz, qərarı HR verəcək.",
       "takes": "Qalıqdan {{days}} gün çıxılır",
       "holidays": "Bayram günləri sayılmır: {{dates}}",
       "unknown": "Qalıq hələ hesablanmayıb: HR işə qəbul tarixinizi yazmalıdır. Müraciəti göndərə bilərsiniz."

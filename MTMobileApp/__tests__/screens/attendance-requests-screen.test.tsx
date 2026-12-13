@@ -431,6 +431,8 @@ it.each([false, true])("opens a new request on the choice of kind, then the form
 describe("annual leave balance", () => {
   const leave = service.loadAttendanceLeave as jest.Mock
   const wait = async () => { await act(async () => { await new Promise(resolve => setTimeout(resolve, 350)) }); await settle() }
+  /** The calendar field of «Rhythm» answers onChange; the plain field answers onChangeText. */
+  const date = async (tree: TestRenderer.ReactTestRenderer, id: string, value: string) => { await act(async () => { const { onChange, onChangeText } = node(tree, id).props; (onChange ?? onChangeText)(value) }); await settle() }
   const answer = (before: number | null, after: number | null, holidays: string[] = []) => ({ balance: { remainingDays: before }, preview: { days: 6, holidays, before, after } })
   afterEach(() => { leave.mockReset(); leave.mockResolvedValue(null) })
   it.each([false, true])("says what the chosen dates leave, and nothing for another kind (rhythm %s)", async rhythm => {
@@ -438,13 +440,13 @@ describe("annual leave balance", () => {
     const tree = await open("az", undefined, rhythm)
     expect(text(tree)).toContain("21 gün qalıb")
     await newRequest(tree)
-    await type(tree, "attendance-startDate", "2027-03-02"); await type(tree, "attendance-endDate", "2027-03-08"); await wait()
+    await date(tree, "attendance-startDate", "2027-03-02"); await date(tree, "attendance-endDate", "2027-03-08"); await wait()
     expect(leave).toHaveBeenLastCalledWith("fictional-org:fictional-agent", { from: "2027-03-02", to: "2027-03-08" })
     expect(text(tree)).toContain("21 gündən 15 gün qalacaq")
     expect(text(tree)).toContain("Bayram günləri sayılmır: 08.03")
     expect(node(tree, "attendance-leave-short")).toBeUndefined()
     // New dates: the old answer is not shown under them.
-    await type(tree, "attendance-endDate", "2027-03-07")
+    await date(tree, "attendance-endDate", "2027-03-07")
     expect(node(tree, "attendance-leave")).toBeUndefined()
     await press(tree, "attendance-change-kind"); await press(tree, "attendance-kind-SICK_LEAVE"); await wait()
     expect(node(tree, "attendance-leave")).toBeUndefined()

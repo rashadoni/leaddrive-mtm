@@ -1120,7 +1120,7 @@
       "title": "Your leave balance",
       "now": "{{days}} days left",
       "after": "From {{before}} to {{after}} days left",
-      "short": "{{count}} days short. You can still send it; HR decides.",
+      "short": "{{days}} days short. You can still send it; HR decides.",
       "takes": "Takes {{days}} days of the balance",
       "holidays": "Public holidays do not count: {{dates}}",
       "unknown": "Not counted yet: HR has to record your hire date. You can still send the request."
