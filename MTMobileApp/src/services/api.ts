@@ -5,6 +5,7 @@ import { getFieldDeviceId } from "./field-device-id"
 import { noteAnswered, noteUnanswered } from "./connection-health"
 import type { MobileRouteCommandRequest } from "./route-command-journal"
 import type { WorkplaceMoveBody } from "./workplace-place"
+import type { PlanogramReport } from "./visit-planograms"
 import { clientApkVersion, clientApplication } from "../runtime/client-release"
 import { clearOfflineBootstrap, newOfflineSessionId, OFFLINE_SESSION_KEY } from "./bootstrap-offline-cache"
 
@@ -1296,8 +1297,19 @@ class ApiClient {
     return this.request(`/mobile/visits/${id}/workspace`, { signal })
   }
 
+  /** Without planograms: a store's shelf has its own button in the visit. */
   async getProductPresentations(signal?: AbortSignal) {
-    return this.request("/mobile/products", { signal })
+    return this.request("/mobile/products?planograms=0", { signal })
+  }
+
+  /** The shelves of every store in this agent's app, with the stores each is for. */
+  async getStorePlanograms(signal?: AbortSignal) {
+    return this.request("/mobile/planograms", { signal })
+  }
+
+  /** What the agent marked on one shelf of his visit. */
+  async sendPlanogramReport(report: PlanogramReport) {
+    return this.request("/mobile/planograms/reports", { method: "POST", body: JSON.stringify(report) })
   }
 
   /** Where his day of today went — clients, the way, the break (the «ring of the day»). */
@@ -1376,6 +1388,11 @@ class ApiClient {
     category?: string
     latitude?: number
     longitude?: number
+    /** The same shot sent twice is one photo; with `takenAt` it is taken in after the visit's end too. */
+    clientPhotoId?: string
+    takenAt?: string
+    planogramId?: string
+    planogramStage?: string
   }) {
     if (!this.baseUrl) throw new Error("Server not configured")
     const requestToken = this.token
@@ -1391,6 +1408,10 @@ class ApiClient {
     if (data.category) formData.append("category", data.category)
     if (data.latitude !== undefined) formData.append("latitude", String(data.latitude))
     if (data.longitude !== undefined) formData.append("longitude", String(data.longitude))
+    for (const key of ["clientPhotoId", "takenAt", "planogramId", "planogramStage"] as const) {
+      const value = data[key]
+      if (value) formData.append(key, value)
+    }
 
     const headers: Record<string, string> = {}
     if (requestToken) {

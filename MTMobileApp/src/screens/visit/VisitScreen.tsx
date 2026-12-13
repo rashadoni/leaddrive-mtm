@@ -24,7 +24,7 @@ import Icon from "react-native-vector-icons/Ionicons"
 import { lastKnownPosition } from "../../services/location"
 import { readVisitPosition, useWarmVisitPosition } from "../../services/visit-position"
 import { api } from "../../services/api"
-import { enqueueMediaUpload } from "../../services/media-outbox"
+import { enqueueMediaUpload, photoIdentity } from "../../services/media-outbox"
 import {
   queueVisitCheckIn,
   queueVisitCheckOut,
@@ -46,6 +46,7 @@ import NotesModal from "../../components/NotesModal"
 import PhotoCaptureModal from "../../components/PhotoCaptureModal"
 import SignaturePadModal from "../../components/SignaturePadModal"
 import { useActiveVisitProgress } from "../../hooks/useActiveVisitProgress"
+import { useStorePlanograms } from "../../hooks/useStorePlanograms"
 import type { SignatureCapture } from "../../services/visit-signature-path"
 import StatusBarBand from "../../components/StatusBarBand"
 import LightScreenStatusBar from "../../components/LightScreenStatusBar"
@@ -413,6 +414,7 @@ export default function VisitScreen() {
   // «Foto: N» reads what the visit really has (server + media outbox + uploads
   // here), not a counter that a restart reset to 0 — Galaxy S23, 2026-09-14.
   const { signature, photos } = useActiveVisitProgress(activeVisit)
+  const shelves = useStorePlanograms(activeVisit)
   const [mutating, setMutating] = useState(false)
   const [notesVisible, setNotesVisible] = useState(false)
   const [cameraVisible, setCameraVisible] = useState(false)
@@ -1042,6 +1044,7 @@ export default function VisitScreen() {
 
   const handlePhotoTaken = async (path: string) => {
     if (!activeVisit) return
+    const shot = photoIdentity()
     let uploadCoords: { latitude: number; longitude: number } | undefined
     try {
       try {
@@ -1053,6 +1056,7 @@ export default function VisitScreen() {
         filePath: path,
         visitId: activeVisit.id,
         category: "VISIT",
+        ...shot,
         latitude: uploadCoords?.latitude,
         longitude: uploadCoords?.longitude,
       })
@@ -1068,6 +1072,7 @@ export default function VisitScreen() {
             filePath: path,
             visitId: activeVisit.id,
             category: "VISIT",
+            ...shot,
             latitude: uploadCoords?.latitude,
             longitude: uploadCoords?.longitude,
           })
@@ -1113,6 +1118,10 @@ export default function VisitScreen() {
     onSelectCustomer: (customer: Customer) => setSelectedCustomerId((current) => toggledCustomer(current, customer.id)),
     onCheckIn: () => selectedCustomer && handleCheckIn(selectedCustomer),
     onPhoto: () => setCameraVisible(true),
+    planogram: activeVisit && shelves.total ? {
+      label: `${t("planogram.title")} · ${t("planogram.doneOf", { done: shelves.done, total: shelves.total })}`,
+      onPress: () => navigation.navigate("VisitPlanograms", { visitId: activeVisit.id, customerId: activeVisit.customer.id, customerName: activeVisit.customer.name }),
+    } : null,
     onOpenWorkspace: () => activeVisit && openVisitSummary(activeVisit),
     onCheckOut: handleCheckOut,
     signature,
@@ -1334,6 +1343,7 @@ function VisitActionPanel({
   onSelectCustomer,
   onCheckIn,
   onPhoto,
+  planogram,
   onOpenWorkspace,
   onCheckOut,
   onRetry,
@@ -1366,6 +1376,8 @@ function VisitActionPanel({
   onSelectCustomer: (customer: Customer) => void
   onCheckIn: () => void
   onPhoto: () => void
+  /** The shelves of this store, when the office has published any for it. */
+  planogram: { label: string; onPress: () => void } | null
   onOpenWorkspace: () => void
   onCheckOut: () => void
   onRetry: () => void
@@ -1441,6 +1453,18 @@ function VisitActionPanel({
               <Icon name="easel-outline" size={21} color={fieldTheme.color.primary} />
               <Text style={styles.secondaryButtonText} numberOfLines={1}>{copy.openWorkspace}</Text>
             </Pressable>
+            {planogram && !staleSinceLabel && !activeVisit.pendingCheckOut ? (
+              <Pressable
+                testID="visit-planogram-button"
+                accessibilityRole="button"
+                accessibilityLabel={planogram.label}
+                onPress={planogram.onPress}
+                style={({ pressed }) => [styles.secondaryButton, { minHeight: touchTarget }, pressed && styles.pressed]}
+              >
+                <Icon name="grid-outline" size={21} color={fieldTheme.color.primary} />
+                <Text style={styles.secondaryButtonText} numberOfLines={1}>{planogram.label}</Text>
+              </Pressable>
+            ) : null}
             {staleSinceLabel ? null : <Pressable
               accessibilityRole="button"
               accessibilityLabel={copy.addPhoto}
