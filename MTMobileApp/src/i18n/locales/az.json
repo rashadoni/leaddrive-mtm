@@ -1116,6 +1116,15 @@
     "calendarDays_few": "{{count}} təqvim günü",
     "calendarDays_many": "{{count}} təqvim günü",
     "calendarDays_other": "{{count}} təqvim günü",
+    "leave": {
+      "title": "Məzuniyyət qalığınız",
+      "now": "{{days}} gün qalıb",
+      "after": "{{before}} gündən {{after}} gün qalacaq",
+      "short": "{{count}} gün çatmır. Müraciəti göndərə bilərsiniz, qərarı HR verəcək.",
+      "takes": "Qalıqdan {{days}} gün çıxılır",
+      "holidays": "Bayram günləri sayılmır: {{dates}}",
+      "unknown": "Qalıq hələ hesablanmayıb: HR işə qəbul tarixinizi yazmalıdır. Müraciəti göndərə bilərsiniz."
+    },
     "approvalTitle": "Kim təsdiqləyir",
     "approvalTwoStep": "Əvvəl rəhbər — {{names}}, sonra HR.",
     "approvalNoManager": "Rəhbər təyin olunmayıb — müraciəti birbaşa HR həll edəcək.",

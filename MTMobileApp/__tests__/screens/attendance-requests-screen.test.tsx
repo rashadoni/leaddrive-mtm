@@ -25,7 +25,7 @@ jest.mock("../../src/components/LightScreenStatusBar", () => () => null)
 jest.mock("../../src/services/attendance-requests", () => ({
   attendanceScope: () => "fictional-org:fictional-agent", attendanceGuard: jest.fn(),
   attendanceAccessDenied: (error: { status?: number }) => [401, 403, 404].includes(error?.status ?? 0),
-  cachedAttendanceRequests: jest.fn(), clearAttendanceCache: jest.fn().mockResolvedValue(undefined), loadAttendanceRequests: jest.fn(), loadAttendanceQuota: jest.fn(),
+  cachedAttendanceRequests: jest.fn(), clearAttendanceCache: jest.fn().mockResolvedValue(undefined), loadAttendanceRequests: jest.fn(), loadAttendanceQuota: jest.fn(), loadAttendanceLeave: jest.fn().mockResolvedValue(null),
   attendanceQueued: jest.fn(), queueAttendanceRequest: jest.fn(), queueAttendanceCancellation: jest.fn(), keepAttendanceDocument: jest.fn(), discardAttendanceDraftDocuments: jest.fn().mockResolvedValue(undefined),
 }))
 jest.mock("../../src/services/outbox", () => ({ retryOutboxConflict: jest.fn().mockResolvedValue("new-operation") }))
@@ -425,4 +425,44 @@ it.each([false, true])("opens a new request on the choice of kind, then the form
   await press(tree, "attendance-kind-ANNUAL_LEAVE")
   expect(node(tree, "attendance-reason").props.value).toBe("Fictional fever")
   expect(service.queueAttendanceRequest).not.toHaveBeenCalled()
+})
+
+// Owner's mockup of leave (2026-12-12, «Давай»): the balance on the list, and «21 → 15» on the form before sending.
+describe("annual leave balance", () => {
+  const leave = service.loadAttendanceLeave as jest.Mock
+  const wait = async () => { await act(async () => { await new Promise(resolve => setTimeout(resolve, 350)) }); await settle() }
+  const answer = (before: number | null, after: number | null, holidays: string[] = []) => ({ balance: { remainingDays: before }, preview: { days: 6, holidays, before, after } })
+  afterEach(() => { leave.mockReset(); leave.mockResolvedValue(null) })
+  it.each([false, true])("says what the chosen dates leave, and nothing for another kind (rhythm %s)", async rhythm => {
+    leave.mockImplementation(async (_scope: string, range: unknown) => range ? answer(21, 15, ["2027-03-08"]) : { balance: { remainingDays: 21 }, preview: null })
+    const tree = await open("az", undefined, rhythm)
+    expect(text(tree)).toContain("21 gün qalıb")
+    await newRequest(tree)
+    await type(tree, "attendance-startDate", "2027-03-02"); await type(tree, "attendance-endDate", "2027-03-08"); await wait()
+    expect(leave).toHaveBeenLastCalledWith("fictional-org:fictional-agent", { from: "2027-03-02", to: "2027-03-08" })
+    expect(text(tree)).toContain("21 gündən 15 gün qalacaq")
+    expect(text(tree)).toContain("Bayram günləri sayılmır: 08.03")
+    expect(node(tree, "attendance-leave-short")).toBeUndefined()
+    // New dates: the old answer is not shown under them.
+    await type(tree, "attendance-endDate", "2027-03-07")
+    expect(node(tree, "attendance-leave")).toBeUndefined()
+    await press(tree, "attendance-change-kind"); await press(tree, "attendance-kind-SICK_LEAVE"); await wait()
+    expect(node(tree, "attendance-leave")).toBeUndefined()
+  })
+  it("warns when days are short and still lets the request go", async () => {
+    leave.mockImplementation(async (_scope: string, range: unknown) => range ? answer(2, -4) : null)
+    const tree = await open("ru"); await newRequest(tree); await wait()
+    expect(text(tree)).toContain("Не хватает 4 дн.")
+    expect(node(tree, "attendance-submit").props.disabled).toBe(false)
+  })
+  it("says why there is no number, and stays silent on an older CRM", async () => {
+    leave.mockImplementation(async (_scope: string, range: unknown) => range ? answer(null, null) : { balance: { remainingDays: null }, preview: null })
+    const tree = await open("ru")
+    expect(node(tree, "attendance-leave-now")).toBeUndefined()
+    await newRequest(tree); await wait()
+    expect(text(tree)).toContain(ru.attendanceRequests.leave.unknown)
+    leave.mockResolvedValue(null)
+    const older = await open("ru"); await newRequest(older); await wait()
+    expect(node(older, "attendance-leave")).toBeUndefined()
+  })
 })
