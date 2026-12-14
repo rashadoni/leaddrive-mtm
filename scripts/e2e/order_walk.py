@@ -74,7 +74,15 @@ def write(name, cut_off):
 def walk():
     film.skip_the_guide()
     tap(film.until("The tabs are there", lambda seen: film.named(seen, STATUS["more"]), 90))
-    tap(film.until("«Daha çox» has «Sifarişlər»", lambda seen: by_id(seen, "more-action-AgentOrders"), 60, "more"))
+    film.until("«Daha çox» has «Sifarişlər»", lambda seen: by_id(seen, "more-action-AgentOrders"), 60, "more")
+    for attempt in range(3):
+        row = by_id(film.dump(), "more-action-AgentOrders")
+        if not row:
+            break
+        tap(row)
+        time.sleep(1)
+        film.frame(f"opening-{attempt}")
+        time.sleep(3)
     film.until("«Sifarişlər» opens", lambda seen: by_id(seen, "order-new"), 60, "list-before")
     before = count(film.dump(), STATUS["review"])
     write("first", cut_off=False)
