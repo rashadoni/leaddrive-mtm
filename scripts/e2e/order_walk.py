@@ -20,7 +20,7 @@ import time
 
 import emulator_signin as base
 import planogram_visit as film
-from emulator_signin import by_id, record, shell, tap
+from emulator_signin import PKG, by_id, record, shell, tap
 
 PRODUCT = os.environ.get("E2E_PRODUCT", "")
 STATUS = {
@@ -87,18 +87,18 @@ def walk():
         tap(film.named(film.dump(), STATUS["more"]))
         time.sleep(2)
 
-    press("notification-bell", "today-bell")
-    shell("input keyevent 4")
+    def native(name):
+        text = shell(f"dumpsys activity {PKG}", check=False)
+        with open(f"{base.OUT}/native-{name}.txt", "w", encoding="utf-8") as file:
+            file.write(base.redact(text))
+
+    more()
+    press("notification-bell", "first-more-bell")
+    native("first-more-bell")
+    tap(film.named(film.dump(), film.WORDS["route"]))
     time.sleep(2)
-    more()
-    press("more-action-Messages", "more-messages")
-    shell("input keyevent 4")
-    time.sleep(2)
-    press("more-action-Notifications", "more-notifications")
-    more()
-    press("notification-bell", "more-bell")
-    more()
-    press("more-action-AgentOrders", "more-orders")
+    press("notification-bell", "route-bell")
+    native("route-bell")
 
 
 if __name__ == "__main__":
