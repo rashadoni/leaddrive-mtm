@@ -1,4 +1,4 @@
-import React from "react"
+import React, { useEffect } from "react"
 import {
   Pressable,
   ScrollView,
@@ -17,11 +17,12 @@ import { useHeaderTop, useTabBarPadding } from "../../hooks/useTabBarHeight"
 import type { MoreStackParamList } from "../../navigation/AppNavigatorAndroidV2"
 import { fieldTheme, themed } from "../../theme/fieldTheme"
 import { isTabletWidth } from "../../theme/layoutBreakpoints"
+import { ordersOfMine, useOrdersStore } from "../../store/orders"
 
 import NotificationBell from "../../components/NotificationBell"
 import GuideButton from "../../components/guide/GuideButton"
 
-type MoreRoute = "Notifications" | "Messages" | "Visits" | "GpsHistory" | "Profile"
+type MoreRoute = "Notifications" | "AgentOrders" | "Messages" | "Visits" | "GpsHistory" | "Profile"
 
 type MoreAction = {
   route: MoreRoute
@@ -64,6 +65,10 @@ export default function MoreScreen() {
   const headerTop = useHeaderTop()
   const tabBarPadding = useTabBarPadding()
   const tablet = isTabletWidth(width)
+  // «Sifarişlər» — the agents whose card has it on; an order still in the phone keeps the row for the rest.
+  const orders = useOrdersStore((state) => ordersOfMine(state) && (state.page.enabled || state.waiting.length > 0))
+  const refreshOrders = useOrdersStore((state) => state.refresh)
+  useEffect(() => { refreshOrders().catch(() => {}) }, [refreshOrders])
   const messagesCopy = i18n.language.toLowerCase().startsWith("az")
     ? { title: "Komanda mesajları", body: "Menecerin elanlarını və şəxsi mesajlarını oxuyun" }
     : i18n.language.toLowerCase().startsWith("en")
@@ -90,6 +95,7 @@ export default function MoreScreen() {
       title: messagesCopy.title,
       body: messagesCopy.body,
     },
+    ...(orders ? [{ route: "AgentOrders", icon: "cart-outline", titleKey: "orders.title", bodyKey: "orders.moreBody" } as const] : []),
     ...COMMON_ACTIONS,
   ]
 
@@ -98,6 +104,10 @@ export default function MoreScreen() {
       case "Notifications":
         // The bell's list lives over the tabs, not in this stack.
         navigation.navigate("Notifications" as never)
+        break
+      case "AgentOrders":
+        // Over the tabs too: a visit and a notification open the same screen.
+        navigation.navigate("AgentOrders" as never)
         break
       case "Messages":
         navigation.navigate("Messages")

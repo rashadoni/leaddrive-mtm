@@ -44,6 +44,7 @@ export type FeedTarget =
   | { screen: "AttendanceRequests" }
   | { screen: "ContactDetail"; id: string }
   | { screen: "OrganizationDetail"; id: string }
+  | { screen: "AgentOrders" }
   | { screen: "Approvals" }
   | { screen: "OwnWorkday" }
   | { screen: "OwnRequests" }
@@ -200,7 +201,7 @@ function decisionTitle(copy: FeedCopy, subject: RequestSubject, decision: unknow
 }
 
 const FIELD_TARGETS = new Set<FeedTarget["screen"]>([
-  "Messages", "Tasks", "Route", "Calendar", "Today", "Clients", "AttendanceRequests", "ContactDetail", "OrganizationDetail",
+  "Messages", "Tasks", "Route", "Calendar", "Today", "Clients", "AttendanceRequests", "ContactDetail", "OrganizationDetail", "AgentOrders",
 ])
 const MANAGER_TARGETS = new Set<FeedTarget["screen"]>(["Approvals", "OwnWorkday", "OwnRequests", "OwnExplanations"])
 
@@ -255,6 +256,9 @@ export function classifyServerNotification(
   // A task given to the agent (2026-10-20): the server writes it in his
   // language — who gave it and what — and the line opens his tasks.
   if (m.event === "task_assigned" || str(m.assignedTaskId)) return as("task", undefined, row.body, { screen: "Tasks" })
+
+  // The office decided on an order he wrote (2026-12-14); the words are the server's, in his language.
+  if (m.event === "order_decided") return as("request", undefined, row.body, { screen: "AgentOrders" })
 
   const deviationMeters = num(m.deviationMeters)
   if (deviationMeters !== undefined) {
@@ -558,6 +562,7 @@ export function feedNavigation(target: FeedTarget): { name: string; params?: Rec
       return { name: target.screen, params: { id: target.id } }
     case "OwnRequests":
     case "OwnExplanations":
+    case "AgentOrders":
       return { name: target.screen }
     default:
       return { name: "Main", params: { screen: target.screen }, pop: true }

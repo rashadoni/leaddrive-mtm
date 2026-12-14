@@ -6,6 +6,7 @@ import { noteAnswered, noteUnanswered } from "./connection-health"
 import type { MobileRouteCommandRequest } from "./route-command-journal"
 import type { WorkplaceMoveBody } from "./workplace-place"
 import type { PlanogramReport } from "./visit-planograms"
+import { toOrderClients, toOrderProducts, type OrderBody, type OrderClient } from "./agent-orders"
 import { clientApkVersion, clientApplication } from "../runtime/client-release"
 import { clearOfflineBootstrap, newOfflineSessionId, OFFLINE_SESSION_KEY } from "./bootstrap-offline-cache"
 
@@ -1313,6 +1314,23 @@ class ApiClient {
   /** What the agent marked on one shelf of his visit. */
   async sendPlanogramReport(report: PlanogramReport) {
     return this.request("/mobile/planograms/reports", { method: "POST", body: JSON.stringify(report) })
+  }
+
+  /** The agent's own orders and what the phone keeps to write one without coverage. */
+  async getAgentOrders() {
+    return this.request("/mobile/orders")
+  }
+
+  async findOrderClients(query: string, signal?: AbortSignal): Promise<OrderClient[]> {
+    return toOrderClients(await this.request(`/mobile/orders/clients?q=${encodeURIComponent(query)}`, { signal }))
+  }
+
+  async findOrderProducts(query: string, signal?: AbortSignal) {
+    return toOrderProducts(await this.request(`/mobile/orders/products?q=${encodeURIComponent(query)}`, { signal }))
+  }
+
+  async sendAgentOrder(order: OrderBody) {
+    return this.request("/mobile/orders", { method: "POST", body: JSON.stringify(order) })
   }
 
   /** Where his day of today went — clients, the way, the break (the «ring of the day»). */

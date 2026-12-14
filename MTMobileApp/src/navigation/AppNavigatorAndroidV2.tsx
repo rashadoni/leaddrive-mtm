@@ -34,6 +34,8 @@ import RouteOrganizationDetailScreen from "../screens/base/RouteOrganizationDeta
 import RouteContactDetailScreen from "../screens/base/RouteContactDetailScreen.android"
 import VisitWorkspaceScreen from "../screens/visit/VisitWorkspaceScreen"
 import VisitPlanogramsScreen from "../screens/visit/VisitPlanogramsScreen"
+import AgentOrdersScreen from "../screens/orders/AgentOrdersScreen"
+import OrderScreen from "../screens/orders/OrderScreen"
 import PresentationViewerScreen from "../screens/visit/PresentationViewerScreen"
 import DoctorCreateRequestScreen from "../screens/base/DoctorCreateRequestScreen"
 import RouteContactChangeRequestScreen from "../screens/base/RouteContactChangeRequestScreen.android"
@@ -81,6 +83,9 @@ export type RootStackParamList = OwnAttendanceParamList & {
   VisitWorkspace: { visitId: string; name?: string; section?: "presentations" | "tasks" | "summary" }
   /** The shelves of the store this visit is in (owner, 2026-12-13). */
   VisitPlanograms: { visitId: string; customerId: string; customerName?: string }
+  /** The orders this agent wrote, and a new one — from a visit or without it (owner, 2026-12-14). */
+  AgentOrders: undefined
+  Order: { visitId: string; customerId: string; customerName?: string } | undefined
   PresentationViewer: { visitId: string; product: MobileProductPresentation }
   DoctorCreateRequest: undefined
   ContactChangeRequest: { id: string; name?: string }
@@ -478,8 +483,10 @@ export default function AppNavigatorAndroidV2() {
     const open = () => { void consumeOpenedPushTarget().then(target => {
       const route = timeRouteForPushTarget(target)
       if (!mounted || !route || !navigationRef.isReady()) return
-      const tabs = navigationRef.getRootState()?.routes.find(item => item.name === "Main")?.state
-      if (tabs?.routeNames?.includes(route)) (navigationRef as unknown as { navigate: (name: string, params: object) => void }).navigate("Main", { screen: route })
+      const root = navigationRef.getRootState(), tabs = root?.routes.find(item => item.name === "Main")?.state
+      const navigate = (navigationRef as unknown as { navigate: (name: string, params?: object) => void }).navigate
+      if (tabs?.routeNames?.includes(route)) navigate("Main", { screen: route })
+      else if (root?.routeNames?.some(name => name === route)) navigate(route)
     }) }
     open()
     const lifecycle = AppState.addEventListener("change", next => { if (next === "active") open() })
@@ -514,6 +521,8 @@ export default function AppNavigatorAndroidV2() {
                 <Stack.Screen name="ContactDetail" component={withFieldColorScheme(RouteContactDetailScreen)} />
                 <Stack.Screen name="VisitWorkspace" component={withFieldColorScheme(VisitWorkspaceScreen)} />
                 <Stack.Screen name="VisitPlanograms" component={withFieldColorScheme(VisitPlanogramsScreen)} />
+                <Stack.Screen name="AgentOrders" component={withFieldColorScheme(AgentOrdersScreen)} />
+                <Stack.Screen name="Order" component={withFieldColorScheme(OrderScreen)} />
                 <Stack.Screen name="PresentationViewer" component={withFieldColorScheme(PresentationViewerScreen)} />
                 <Stack.Screen name="DoctorCreateRequest" component={withFieldColorScheme(DoctorCreateRequestScreen)} />
                 <Stack.Screen name="ContactChangeRequest" component={withFieldColorScheme(RouteContactChangeRequestScreen)} />
