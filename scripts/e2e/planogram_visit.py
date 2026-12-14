@@ -164,12 +164,13 @@ def walk():
         until("The workday runs", lambda seen: named(seen, WORDS["route"]) and not starts(seen, WORDS["start"]) and not any(n.get("resource-id", "").startswith("app-choice") for n in seen) and seen[0], 150, "day")
     tap(named(dump(), WORDS["route"]))
     arrival = lambda seen: planogram_row(seen) or starts(seen, WORDS["arrived"]) or starts(seen, WORDS["here"])
-    until("The route of the day is open", lambda seen: starts(seen, WORDS["begin"]) or arrival(seen), 120, "route")
+    until("The route of the day is open", lambda seen: starts(seen, WORDS["begin"]) or by_id(seen, "guide-spot-route.first") or arrival(seen), 120, "route")
     if starts(dump(), WORDS["begin"]):
         tap(starts(dump(), WORDS["begin"]))
         until("The route runs", lambda seen: not starts(seen, WORDS["begin"]) and by_id(seen, "guide-spot-tab.Route"), 90, "route-runs")
-    if not arrival(dump()):
-        tap(by_id(dump(), "guide-spot-route.first"))
+    first = by_id(dump(), "guide-spot-route.first")
+    if first and not arrival(dump()):
+        tap(first)
         time.sleep(3)
     arrive = arrival(dump()) or scroll_to(arrival, 6)
     frame("arrive")
@@ -178,7 +179,18 @@ def walk():
         raise SystemExit(base.finish())
     if not planogram_row(dump()):
         tap(arrive)
-    tap(until("In the visit there is «Planoqram»", planogram_row, 150, "visit"))
+        time.sleep(6)
+        frame("arrived")
+    for _ in range(20):
+        if planogram_row(dump()):
+            break
+        allow = by_id(dump(), "permission_allow_foreground_only_button") or by_id(dump(), "permission_allow_button")
+        if allow:
+            tap(allow)
+        elif scroll_to(planogram_row, 5):
+            break
+        time.sleep(3)
+    tap(until("In the visit there is «Planoqram»", planogram_row, 30, "visit"))
     until("The shelf opens", lambda seen: by_id(seen, "planogram-back") and (by_id(seen, "planogram-photo-before") or seen[0]), 60, "shelf")
     photograph("before", "before")
 
