@@ -60,7 +60,7 @@ const words = () => tree.root.findAllByType(Text).map((text) => [text.props.chil
 const node = (testID: string) => tree.root.findAll((item) => item.props.testID === testID)[0]
 const press = async (testID: string) => { await act(async () => { node(testID).props.onPress() }); await settle() }
 const type = async (testID: string, text: string) => {
-  await act(async () => { node(testID).props.onChangeText(text) })
+  await act(async () => { tree.root.findAll((item) => item.props.testID === testID && typeof item.props.onChangeText === "function")[0].props.onChangeText(text) })
   await act(async () => { jest.advanceTimersByTime(400) })
   await settle()
 }
