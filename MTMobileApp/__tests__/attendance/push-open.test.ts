@@ -10,6 +10,7 @@ describe("Time notification taps", () => {
     expect(timeRouteForPushTarget("AttendanceExplanations")).toBe("OwnExplanations")
     expect(timeRouteForPushTarget("AttendanceRequests")).toBe("OwnRequests")
     expect(timeRouteForPushTarget("Approvals")).toBe("Approvals")
+    expect(timeRouteForPushTarget("Orders")).toBe("AgentOrders")
     for (const target of ["Messages", "Route", "Tasks", "toString", "__proto__", "", null, undefined, 7])
       expect(timeRouteForPushTarget(target)).toBeNull()
   })

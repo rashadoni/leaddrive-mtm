@@ -53,7 +53,7 @@ Android-first) + admin-panel/backend (легаси, не трогать без �
 `/api/v1/mtm/mobile/{auth,ping,location,profile,notifications,sync/pull,sync/push}`,
 `/api/v1/mtm/{routes,visits,tasks,customers,photos,alerts}`,
 `/api/v1/mtm/agents/push-token`.
-Домены заказов/SKU и оборудования УДАЛЕНЫ — не добавлять их обратно в приложение.
+Домен оборудования УДАЛЁН — не добавлять его обратно в приложение. Заказы вернулись в другом виде (владелец, 2026-12-14): «Sifariş» в визите и «Daha çox → Sifarişlər», сервер `/api/v1/mtm/mobile/orders`, код — `src/services/agent-orders.ts`, `src/store/orders.ts`, `src/screens/orders`. Прежние SKU-экраны не возвращать. Заказ, который офис не принял, остаётся на экране с причиной и сам не удаляется.
 
 **Планограмма снова здесь, но другая** (владелец, 2026-12-13: «ты не будешь
 делать новое приложение, а добавляешь ещё одну кнопку»): кнопка «Planoqram» в

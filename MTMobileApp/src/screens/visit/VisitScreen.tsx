@@ -48,6 +48,7 @@ import PhotoCaptureModal from "../../components/PhotoCaptureModal"
 import SignaturePadModal from "../../components/SignaturePadModal"
 import { useActiveVisitProgress } from "../../hooks/useActiveVisitProgress"
 import { useStorePlanograms } from "../../hooks/useStorePlanograms"
+import { useVisitOrder } from "../../hooks/useVisitOrder"
 import type { SignatureCapture } from "../../services/visit-signature-path"
 import StatusBarBand from "../../components/StatusBarBand"
 import LightScreenStatusBar from "../../components/LightScreenStatusBar"
@@ -416,6 +417,7 @@ export default function VisitScreen() {
   // here), not a counter that a restart reset to 0 — Galaxy S23, 2026-09-14.
   const { signature, photos } = useActiveVisitProgress(activeVisit)
   const shelves = useStorePlanograms(activeVisit)
+  const visitOrder = useVisitOrder(activeVisit)
   const [mutating, setMutating] = useState(false)
   const [notesVisible, setNotesVisible] = useState(false)
   const [cameraVisible, setCameraVisible] = useState(false)
@@ -1123,6 +1125,7 @@ export default function VisitScreen() {
       label: `${t("planogram.title")} · ${t("planogram.doneOf", { done: shelves.done, total: shelves.total })}`,
       onPress: () => navigation.navigate("VisitPlanograms", { visitId: activeVisit.id, customerId: activeVisit.customer.id, customerName: activeVisit.customer.name }),
     } : null,
+    order: visitOrder ? { label: `${t("orders.one")} · ${visitOrder.detail}`, onPress: () => navigation.navigate("Order", visitOrder.params) } : null,
     onOpenWorkspace: () => activeVisit && openVisitSummary(activeVisit),
     onCheckOut: handleCheckOut,
     signature,
@@ -1322,6 +1325,7 @@ function VisitActionPanel({
   onCheckIn,
   onPhoto,
   planogram,
+  order,
   onOpenWorkspace,
   onCheckOut,
   onRetry,
@@ -1356,6 +1360,7 @@ function VisitActionPanel({
   onPhoto: () => void
   /** The shelves of this store, when the office has published any for it. */
   planogram: { label: string; onPress: () => void } | null
+  order: { label: string; onPress: () => void } | null
   onOpenWorkspace: () => void
   onCheckOut: () => void
   onRetry: () => void
@@ -1441,6 +1446,18 @@ function VisitActionPanel({
               >
                 <Icon name="grid-outline" size={21} color={fieldTheme.color.primary} />
                 <Text style={styles.secondaryButtonText} numberOfLines={1}>{planogram.label}</Text>
+              </Pressable>
+            ) : null}
+            {order && !staleSinceLabel && !activeVisit.pendingCheckOut ? (
+              <Pressable
+                testID="visit-order-button"
+                accessibilityRole="button"
+                accessibilityLabel={order.label}
+                onPress={order.onPress}
+                style={({ pressed }) => [styles.secondaryButton, { minHeight: touchTarget }, pressed && styles.pressed]}
+              >
+                <Icon name="cart-outline" size={21} color={fieldTheme.color.primary} />
+                <Text style={styles.secondaryButtonText} numberOfLines={1}>{order.label}</Text>
               </Pressable>
             ) : null}
             {staleSinceLabel ? null : <Pressable

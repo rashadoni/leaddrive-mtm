@@ -34,6 +34,7 @@ export type TargetLabel =
   | "AttendanceRequests"
   | "OwnRequests"
   | "OwnExplanations"
+  | "AgentOrders"
   | "Card"
   | "Approvals"
   | "OwnWorkday"
@@ -148,6 +149,7 @@ export const FEED_COPY: Record<FeedLanguage, FeedCopy> = {
       AttendanceRequests: "Sorğularım",
       OwnRequests: "Sorğularım",
       OwnExplanations: "İzahatlar",
+      AgentOrders: "Sifarişlər",
       Card: "Kartı aç",
       Approvals: "Təsdiqlər",
       OwnWorkday: "İş günü",
@@ -222,6 +224,7 @@ export const FEED_COPY: Record<FeedLanguage, FeedCopy> = {
       AttendanceRequests: "Мои заявки",
       OwnRequests: "Мои заявки",
       OwnExplanations: "Объяснительные",
+      AgentOrders: "Заказы",
       Card: "Открыть карточку",
       Approvals: "Согласования",
       OwnWorkday: "Рабочий день",
@@ -296,6 +299,7 @@ export const FEED_COPY: Record<FeedLanguage, FeedCopy> = {
       AttendanceRequests: "My requests",
       OwnRequests: "My requests",
       OwnExplanations: "Explanations",
+      AgentOrders: "Orders",
       Card: "Open card",
       Approvals: "Approvals",
       OwnWorkday: "Workday",

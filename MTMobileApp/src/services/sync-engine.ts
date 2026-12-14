@@ -3,6 +3,7 @@ import { pushAttendanceAndLegacy } from "./attendance-requests"
 import { allOutboxOperations, flushOutbox } from "./outbox"
 import { allRouteCommandJournalEntries, flushRouteCommandJournal } from "./route-command-journal"
 import { allMediaUploads, flushMediaOutbox, type MediaOutboxItem } from "./media-outbox"
+import { flushOrders } from "./agent-orders"
 import { flushPlanogramReports } from "./visit-planograms"
 import { pullAndApplySync } from "./sync-cache"
 import { clearRouteV2RoutesState, syncRouteV2Routes, type RouteV2SyncOutcome } from "./sync-v2-routes"
@@ -314,6 +315,10 @@ async function performSync(): Promise<MobileSyncResult> {
       routeV2Pipeline = { failed: true, skipped: false, error: failureFromError(error, "MOBILE_SYNC_V2_STATUS_UNAVAILABLE").error }
     }
   }
+
+  // After the outbox, which carries the visit an order may belong to; before the photos, and not in
+  // their lane: a photo waiting for its retry must not hold a client's order. Each order keeps its own retry.
+  await flushOrders((order) => api.sendAgentOrder(order)).catch(() => {})
 
   const mediaPipeline = await runPipeline({
     scopeKey,
