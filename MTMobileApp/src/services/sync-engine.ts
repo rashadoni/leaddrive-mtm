@@ -3,6 +3,7 @@ import { pushAttendanceAndLegacy } from "./attendance-requests"
 import { allOutboxOperations, flushOutbox } from "./outbox"
 import { allRouteCommandJournalEntries, flushRouteCommandJournal } from "./route-command-journal"
 import { allMediaUploads, flushMediaOutbox, type MediaOutboxItem } from "./media-outbox"
+import { flushPlanogramReports } from "./visit-planograms"
 import { pullAndApplySync } from "./sync-cache"
 import { clearRouteV2RoutesState, syncRouteV2Routes, type RouteV2SyncOutcome } from "./sync-v2-routes"
 import { offlineScopeKey } from "./offline-scope"
@@ -317,7 +318,12 @@ async function performSync(): Promise<MobileSyncResult> {
   const mediaPipeline = await runPipeline({
     scopeKey,
     pipeline: "media",
-    execute: () => flushMediaOutbox((item: MediaOutboxItem) => api.uploadPhoto(item)),
+    execute: async () => {
+      const media = await flushMediaOutbox((item: MediaOutboxItem) => api.uploadPhoto(item))
+      // The agent's own marks follow the shelf's photos; they keep their own retry and never fail the photos' lane.
+      await flushPlanogramReports((report) => api.sendPlanogramReport(report)).catch(() => {})
+      return media
+    },
     resultFailure: (result) => {
       if (result.deferred === 0) return null
       const retry = result as typeof result & { error?: string; retryAfterMs?: number }

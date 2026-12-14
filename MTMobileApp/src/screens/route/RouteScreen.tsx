@@ -45,7 +45,7 @@ import { ensureFieldLocation } from "../../services/field-location-permission"
 import { lastKnownPosition } from "../../services/location"
 import { readVisitPosition, useWarmVisitPosition } from "../../services/visit-position"
 import { readOfflineRoute } from "../../services/offline-reads"
-import { enqueueMediaUpload } from "../../services/media-outbox"
+import { enqueueMediaUpload, photoIdentity } from "../../services/media-outbox"
 import {
   queueVisitCheckIn,
   queueVisitCheckOut,
@@ -74,6 +74,7 @@ import NotesModal from "../../components/NotesModal"
 import PhotoCaptureModal from "../../components/PhotoCaptureModal"
 import SignaturePadModal from "../../components/SignaturePadModal"
 import { useActiveVisitProgress } from "../../hooks/useActiveVisitProgress"
+import { useStorePlanograms } from "../../hooks/useStorePlanograms"
 import type { SignatureCapture } from "../../services/visit-signature-path"
 import StatusBarBand from "../../components/StatusBarBand"
 import LightScreenStatusBar from "../../components/LightScreenStatusBar"
@@ -1127,6 +1128,7 @@ function PointActionPanel({
   onCheckIn,
   onPhoto,
   workspace,
+  planogram = null,
   onOpenPresentations,
   onOpenTasks,
   onCheckOut,
@@ -1154,6 +1156,8 @@ function PointActionPanel({
   onCheckIn: (point: RoutePoint) => void
   onPhoto: () => void
   workspace: VisitWorkspace | null
+  /** The shelves of this store, when the office has published any for it. */
+  planogram?: { label: string; detail: string; done: boolean; onPress: () => void } | null
   onOpenPresentations: () => void
   onOpenTasks: () => void
   onCheckOut: () => void
@@ -1256,6 +1260,9 @@ function PointActionPanel({
           <>
             {showPresentation ? (
               <VisitActionButton label={copy.presentations} icon="easel-outline" done={presentationDone} onPress={onOpenPresentations} />
+            ) : null}
+            {planogram ? (
+              <VisitActionButton label={planogram.label} detail={planogram.detail} icon="grid-outline" tone={fieldTheme.color.amber} done={planogram.done} onPress={planogram.onPress} />
             ) : null}
             {/* Tasks are always here, and no tasks is said as a number: 0.
                 The row used to appear only when the visit had tasks, and a
@@ -1466,6 +1473,7 @@ export default function RouteScreen() {
   // (server + media outbox + uploads here), not a counter that a restart reset
   // to 0 — Galaxy S23, 2026-09-14: 3 photos on the server, «Foto: 0» shown.
   const { signature, photos } = useActiveVisitProgress(activeVisit)
+  const shelves = useStorePlanograms(activeVisit)
   const [routeOrigin, setRouteOrigin] = useState<RouteDataOrigin>("none")
   const [loadIssue, setLoadIssue] = useState<RouteLoadIssue>("none")
   // False until the first visit lookup settles, success or not: before that a
@@ -1841,6 +1849,7 @@ export default function RouteScreen() {
 
   const handlePhotoTaken = async (path: string) => {
     if (!activeVisit) return
+    const shot = photoIdentity()
     let uploadCoords: { latitude: number; longitude: number } | null = null
     try {
       let coords: { latitude: number; longitude: number } | null = null
@@ -1852,6 +1861,7 @@ export default function RouteScreen() {
         filePath: path,
         visitId: activeVisit.id,
         category: "VISIT",
+        ...shot,
         latitude: coords?.latitude,
         longitude: coords?.longitude,
       })
@@ -1865,6 +1875,7 @@ export default function RouteScreen() {
             filePath: path,
             visitId: activeVisit.id,
             category: "VISIT",
+            ...shot,
             latitude: uploadCoords?.latitude,
             longitude: uploadCoords?.longitude,
           })
@@ -2304,6 +2315,12 @@ export default function RouteScreen() {
       onCheckIn={handleCheckIn}
       onPhoto={() => setCameraVisible(true)}
       workspace={activeWorkspace}
+      planogram={activeVisit && shelves.total ? {
+        label: t("planogram.title"),
+        detail: t("planogram.doneOf", { done: shelves.done, total: shelves.total }),
+        done: shelves.done === shelves.total,
+        onPress: () => navigation.navigate("VisitPlanograms", { visitId: activeVisit.id, customerId: activeVisit.customer.id, customerName: activeVisitWho.place || activeVisitWho.name }),
+      } : null}
       onOpenPresentations={() => activeVisit && navigation.navigate("VisitWorkspace", { visitId: activeVisit.id, name: activeVisitWho.name, section: "presentations" })}
       onOpenTasks={() => activeVisit && navigation.navigate("VisitWorkspace", { visitId: activeVisit.id, name: activeVisitWho.name, section: "tasks" })}
       onCheckOut={handleCheckOut}

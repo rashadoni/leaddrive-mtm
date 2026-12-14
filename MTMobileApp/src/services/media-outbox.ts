@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { getOfflineScope, requireOfflineScope } from "./offline-scope"
 import { retryAfterMsFromError, retryDelayMs } from "./sync-retry"
+import { forgetShelfPhoto } from "./visit-planograms"
 
 const STORAGE_KEY = "@mtm_media_outbox_v1"
 
@@ -14,6 +15,12 @@ export type MediaOutboxItem = {
   category?: string
   latitude?: number
   longitude?: number
+  /** Of the shot itself, made when it was taken: see `photoIdentity`. */
+  clientPhotoId?: string
+  takenAt?: string
+  /** A photo of a planogram's shelf: which one, and before or after it was set right. */
+  planogramId?: string
+  planogramStage?: string
   attempts: number
   nextAttemptAt: number
   scopeKey: string
@@ -36,6 +43,16 @@ function serializeMutation<T>(operation: () => Promise<T>): Promise<T> {
   const result = storageQueue.then(operation)
   storageQueue = result.then(() => undefined, () => undefined)
   return result
+}
+
+/**
+ * Which shot this is, and when it was taken. A shot kept for coverage reaches
+ * the server after the check-out (the visit's own queue goes first): the server
+ * takes it into the finished visit only when it is told both, and a shot whose
+ * answer was lost does not become a second photo.
+ */
+export function photoIdentity(now = new Date()): { clientPhotoId: string; takenAt: string } {
+  return { clientPhotoId: `photo-${now.getTime()}-${Math.random().toString(36).slice(2, 10)}`, takenAt: now.toISOString() }
 }
 
 export async function enqueueMediaUpload(input: Omit<MediaOutboxItem, "id" | "attempts" | "nextAttemptAt" | "scopeKey">) {
@@ -99,11 +116,19 @@ export async function flushMediaOutbox(
 ) {
   const pending = await pendingMediaUploads()
   let sent = 0
+  let dropped = 0
   let earliestRetryAt: number | null = null
   let lastError: string | undefined
   for (const item of pending) {
-    try { await send(item); await acknowledgeMediaUpload(item.id); sent += 1 }
+    try { await send(item); await acknowledgeMediaUpload(item.id); sent += 1; if (item.planogramId) await forgetShelfPhoto(item.filePath) }
     catch (error) {
+      // A shelf's photo the server will never take (the visit is long over, the shelf has enough) must not hold the queue.
+      if (item.planogramId && item.attempts >= 7 && [400, 403, 409, 410, 413, 415, 422].includes(Number((error as { status?: number })?.status))) {
+        await acknowledgeMediaUpload(item.id)
+        await forgetShelfPhoto(item.filePath)
+        dropped += 1
+        continue
+      }
       const now = options?.now?.() ?? Date.now()
       const retryAfterMs = retryAfterMsFromError(error)
       const retryAt = await deferMediaUpload(item.id, now, {
@@ -119,7 +144,7 @@ export async function flushMediaOutbox(
   }
   return {
     sent,
-    deferred: pending.length - sent,
+    deferred: pending.length - sent - dropped,
     ...(lastError ? { error: lastError } : {}),
     ...(earliestRetryAt !== null ? { retryAfterMs: Math.max(0, earliestRetryAt - (options?.now?.() ?? Date.now())) } : {}),
   }

@@ -33,6 +33,7 @@ import RouteBaseScreen from "../screens/base/RouteBaseScreen.android"
 import RouteOrganizationDetailScreen from "../screens/base/RouteOrganizationDetailScreen.android"
 import RouteContactDetailScreen from "../screens/base/RouteContactDetailScreen.android"
 import VisitWorkspaceScreen from "../screens/visit/VisitWorkspaceScreen"
+import VisitPlanogramsScreen from "../screens/visit/VisitPlanogramsScreen"
 import PresentationViewerScreen from "../screens/visit/PresentationViewerScreen"
 import DoctorCreateRequestScreen from "../screens/base/DoctorCreateRequestScreen"
 import RouteContactChangeRequestScreen from "../screens/base/RouteContactChangeRequestScreen.android"
@@ -78,6 +79,8 @@ export type RootStackParamList = OwnAttendanceParamList & {
   OrganizationDetail: { id: string; name?: string }
   ContactDetail: { id: string; name?: string }
   VisitWorkspace: { visitId: string; name?: string; section?: "presentations" | "tasks" | "summary" }
+  /** The shelves of the store this visit is in (owner, 2026-12-13). */
+  VisitPlanograms: { visitId: string; customerId: string; customerName?: string }
   PresentationViewer: { visitId: string; product: MobileProductPresentation }
   DoctorCreateRequest: undefined
   ContactChangeRequest: { id: string; name?: string }
@@ -510,6 +513,7 @@ export default function AppNavigatorAndroidV2() {
                 <Stack.Screen name="OrganizationDetail" component={withFieldColorScheme(RouteOrganizationDetailScreen)} />
                 <Stack.Screen name="ContactDetail" component={withFieldColorScheme(RouteContactDetailScreen)} />
                 <Stack.Screen name="VisitWorkspace" component={withFieldColorScheme(VisitWorkspaceScreen)} />
+                <Stack.Screen name="VisitPlanograms" component={withFieldColorScheme(VisitPlanogramsScreen)} />
                 <Stack.Screen name="PresentationViewer" component={withFieldColorScheme(PresentationViewerScreen)} />
                 <Stack.Screen name="DoctorCreateRequest" component={withFieldColorScheme(DoctorCreateRequestScreen)} />
                 <Stack.Screen name="ContactChangeRequest" component={withFieldColorScheme(RouteContactChangeRequestScreen)} />
