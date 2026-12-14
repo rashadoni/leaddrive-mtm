@@ -37,7 +37,8 @@ const mockApi = {
   findOrderProducts: jest.fn(),
   sendAgentOrder: jest.fn(),
 }
-jest.mock("../../src/services/api", () => ({ api: mockApi }))
+// Read when it is used: the mock is made before the object above it.
+jest.mock("../../src/services/api", () => ({ get api() { return mockApi } }))
 jest.mock("../../src/services/sync-engine", () => ({
   runMobileSync: () => require("../../src/services/agent-orders").flushOrders((order: unknown) => mockApi.sendAgentOrder(order)),
 }))
