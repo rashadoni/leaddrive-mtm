@@ -16,7 +16,7 @@ but the film one. The office prepares the day first: a route for today whose
 first stop has a published shelf.
 
 Usage: planogram_visit.py <apk>, with E2E_LANG (az, ru, en), E2E_STOP (which stop
-of the route: 1, 2, 3), E2E_MISSING (the
+of the route: 1 to 4), E2E_MISSING (the
 product to mark, as the planogram names it) and what emulator_signin.py reads.
 """
 import json
@@ -36,7 +36,7 @@ LANG = os.environ.get("E2E_LANG", "az")
 MISSING = os.environ.get("E2E_MISSING", "")
 STOP = int(os.environ.get("E2E_STOP", "1"))
 # Where the stops of the prepared route stand.
-PLACE = [(49.8671, 40.4093), (49.8403, 40.3818), (49.8472, 40.4115)][STOP - 1]
+PLACE = [(49.8671, 40.4093), (49.8403, 40.3818), (49.8472, 40.4115), (49.8705, 40.4021)][STOP - 1]
 SHELF = os.path.abspath("scripts/e2e/planogram-shelf")
 FRAMES = f"{base.OUT}/frames"
 WORDS = {
