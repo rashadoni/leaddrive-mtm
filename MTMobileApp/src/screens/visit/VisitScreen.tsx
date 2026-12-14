@@ -23,6 +23,7 @@ import { useTranslation } from "react-i18next"
 import Icon from "react-native-vector-icons/Ionicons"
 import { lastKnownPosition } from "../../services/location"
 import { readVisitPosition, useWarmVisitPosition } from "../../services/visit-position"
+import { visitPhotoWatermark } from "../../services/visit-photo-watermark"
 import { api } from "../../services/api"
 import { enqueueMediaUpload, photoIdentity } from "../../services/media-outbox"
 import {
@@ -1264,30 +1265,7 @@ export default function VisitScreen() {
         visible={cameraVisible}
         onClose={() => setCameraVisible(false)}
         onPhotoTaken={handlePhotoTaken}
-        watermark={
-          api.currentAgent && activeVisit
-            ? {
-                agent: {
-                  id: api.currentAgent.id,
-                  name: api.currentAgent.name,
-                  code: api.currentAgent.code,
-                },
-                visit: { id: activeVisit.id },
-                customer: {
-                  id: activeVisit.customer.id,
-                  name: activeVisit.customer.name,
-                },
-                getLocation: getCoords,
-                getLastKnownLocation: () => lastKnownPosition
-                  ? {
-                      latitude: lastKnownPosition.latitude,
-                      longitude: lastKnownPosition.longitude,
-                      capturedAt: new Date(lastKnownPosition.timestamp),
-                    }
-                  : null,
-              }
-            : undefined
-        }
+        watermark={visitPhotoWatermark(activeVisit, getCoords)}
       />
     </View>
   )

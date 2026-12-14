@@ -44,6 +44,7 @@ import { previousNoteBeforeVisit } from "../../services/previous-visit-note"
 import { ensureFieldLocation } from "../../services/field-location-permission"
 import { lastKnownPosition } from "../../services/location"
 import { readVisitPosition, useWarmVisitPosition } from "../../services/visit-position"
+import { visitPhotoWatermark } from "../../services/visit-photo-watermark"
 import { readOfflineRoute } from "../../services/offline-reads"
 import { enqueueMediaUpload, photoIdentity } from "../../services/media-outbox"
 import {
@@ -2558,7 +2559,7 @@ export default function RouteScreen() {
           onCancel={() => setNotesVisible(false)}
           onSubmit={(text) => { setNotesVisible(false); performCheckOut(text) }}
         />
-        <PhotoCaptureModal visible={cameraVisible} onClose={() => setCameraVisible(false)} onPhotoTaken={handlePhotoTaken} />
+        <PhotoCaptureModal visible={cameraVisible} onClose={() => setCameraVisible(false)} onPhotoTaken={handlePhotoTaken} watermark={visitPhotoWatermark(activeVisit)} />
         <SignaturePadModal visible={signature.padVisible} customerName={activeVisitWho.name || undefined} onCancel={signature.closePad} onSave={handleSignatureSave} />
         <LightScreenStatusBar />
         <StatusBarBand tone="light" />
@@ -2666,7 +2667,7 @@ export default function RouteScreen() {
         onCancel={() => setNotesVisible(false)}
         onSubmit={(text) => { setNotesVisible(false); performCheckOut(text) }}
       />
-      <PhotoCaptureModal visible={cameraVisible} onClose={() => setCameraVisible(false)} onPhotoTaken={handlePhotoTaken} />
+      <PhotoCaptureModal visible={cameraVisible} onClose={() => setCameraVisible(false)} onPhotoTaken={handlePhotoTaken} watermark={visitPhotoWatermark(activeVisit)} />
       <SignaturePadModal visible={signature.padVisible} customerName={activeVisitWho.name || undefined} onCancel={signature.closePad} onSave={handleSignatureSave} />
       <LightScreenStatusBar />
       <StatusBarBand tone="light" />

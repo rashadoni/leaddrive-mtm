@@ -68,6 +68,9 @@ Android-first) + admin-panel/backend (легаси, не трогать без �
 Фото визита уходит с `clientPhotoId` и `takenAt` (`photoIdentity`): снятое без
 связи доезжает после отметки об уходе, и сервер принимает его, только зная, когда
 оно снято. Новый путь отправки фото — с ними же.
+Камера визита на любом экране — с `watermark={visitPhotoWatermark(…)}`
+(`src/services/visit-photo-watermark.ts`): без него файл уходит без отметки, кто,
+где и у кого снял.
 
 - Ошибки API: `api.request()`/`uploadPhoto` пробрасывают `err.code`/`err.status`;
   обрабатываются коды `PHOTO_REQUIRED` (чек-аут без фото) и

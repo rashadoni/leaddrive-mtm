@@ -11,9 +11,9 @@ import { useStorePlanograms } from "../../hooks/useStorePlanograms"
 import { useHeaderTop } from "../../hooks/useTabBarHeight"
 import { api } from "../../services/api"
 import { notify } from "../../services/app-feedback"
-import { lastKnownPosition } from "../../services/location"
 import { enqueueMediaUpload, photoIdentity } from "../../services/media-outbox"
 import { runMobileSync } from "../../services/sync-engine"
+import { visitPhotoWatermark } from "../../services/visit-photo-watermark"
 import { readVisitPosition } from "../../services/visit-position"
 import {
   enqueuePlanogramReport,
@@ -157,7 +157,6 @@ function Shelf({ planogram, visitId, customer, onSent }: { planogram: StorePlano
     }
   }
 
-  const agent = api.currentAgent
   const photoStep = (stage: PhotoStage, title: string, hint: string) => (
     <View style={styles.card}>
       <Text style={styles.step}>{title}</Text>
@@ -213,13 +212,7 @@ function Shelf({ planogram, visitId, customer, onSent }: { planogram: StorePlano
         visible={camera !== null}
         onClose={() => setCamera(null)}
         onPhotoTaken={(path) => { if (camera) takePhoto(path, camera).catch(() => {}) }}
-        watermark={agent ? {
-          agent: { id: agent.id, name: agent.name, code: agent.code },
-          visit: { id: visitId },
-          customer,
-          getLocation: () => readVisitPosition(10_000).catch(() => null),
-          getLastKnownLocation: () => (lastKnownPosition ? { latitude: lastKnownPosition.latitude, longitude: lastKnownPosition.longitude, capturedAt: new Date(lastKnownPosition.timestamp) } : null),
-        } : undefined}
+        watermark={visitPhotoWatermark({ id: visitId, customer })}
       />
     </View>
   )
