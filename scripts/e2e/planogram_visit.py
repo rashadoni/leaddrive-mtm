@@ -15,7 +15,8 @@ IT WRITES: a workday, a visit, photos and one answer. So it refuses any company
 but the film one. The office prepares the day first: a route for today whose
 first stop has a published shelf.
 
-Usage: planogram_visit.py <apk>, with E2E_LANG (az, ru, en), E2E_MISSING (the
+Usage: planogram_visit.py <apk>, with E2E_LANG (az, ru, en), E2E_STOP (which stop
+of the route: 1, 2, 3), E2E_MISSING (the
 product to mark, as the planogram names it) and what emulator_signin.py reads.
 """
 import json
@@ -33,7 +34,9 @@ from emulator_signin import PKG, adb, by_id, record, shell, tap
 FILM_COMPANY = "demo"
 LANG = os.environ.get("E2E_LANG", "az")
 MISSING = os.environ.get("E2E_MISSING", "")
-PLACE = (49.8671, 40.4093)  # the first stop of the prepared route
+STOP = int(os.environ.get("E2E_STOP", "1"))
+# Where the stops of the prepared route stand.
+PLACE = [(49.8671, 40.4093), (49.8403, 40.3818), (49.8472, 40.4115)][STOP - 1]
 SHELF = os.path.abspath("scripts/e2e/planogram-shelf")
 FRAMES = f"{base.OUT}/frames"
 WORDS = {
@@ -99,10 +102,10 @@ def until(what, check, timeout=90, name=None):
     raise SystemExit(base.finish())
 
 
-def scroll_to(check, swipes=14):
+def scroll_to(check, swipes=14, floor=1420):
     for _ in range(swipes):
         node = check(dump())
-        if node and 260 < node["box"][1] and node["box"][3] < 1420:
+        if node and 260 < node["box"][1] and node["box"][3] < floor:
             return node
         up = node and node["box"][1] <= 260
         shell("input swipe 360 600 360 1000 400" if up else "input swipe 360 1100 360 700 400")
@@ -139,6 +142,11 @@ def photograph(stage, picture):
     frame(f"{stage}-kept")
 
 
+def stop_card(seen):
+    """The card of our stop: the list reads it out as «Nöqtə 1. Name. Status»."""
+    return next((n for n in seen if re.match(rf"\S+ {STOP}\. ", n.get("content-desc", ""))), None)
+
+
 def skip_the_guide():
     """The first-run guide lies over «Today» a second after it opens: what is under it is seen, not pressed."""
     for _ in range(12):
@@ -164,11 +172,11 @@ def walk():
         until("The workday runs", lambda seen: named(seen, WORDS["route"]) and not starts(seen, WORDS["start"]) and not any(n.get("resource-id", "").startswith("app-choice") for n in seen) and seen[0], 150, "day")
     tap(named(dump(), WORDS["route"]))
     arrival = lambda seen: planogram_row(seen) or starts(seen, WORDS["arrived"]) or starts(seen, WORDS["here"])
-    until("The route of the day is open", lambda seen: starts(seen, WORDS["begin"]) or by_id(seen, "guide-spot-route.first") or arrival(seen), 120, "route")
+    until("The route of the day is open", lambda seen: starts(seen, WORDS["begin"]) or stop_card(seen) or arrival(seen), 120, "route")
     if starts(dump(), WORDS["begin"]):
         tap(starts(dump(), WORDS["begin"]))
         until("The route runs", lambda seen: not starts(seen, WORDS["begin"]) and by_id(seen, "guide-spot-tab.Route"), 90, "route-runs")
-    first = by_id(dump(), "guide-spot-route.first")
+    first = stop_card(dump())
     if first and not arrival(dump()):
         tap(first)
         time.sleep(3)
@@ -181,7 +189,7 @@ def walk():
         tap(arrive)
         time.sleep(8)
         frame("arrived")
-        running = by_id(dump(), "guide-spot-route.first")
+        running = stop_card(dump())
         if running and not planogram_row(dump()):
             tap(running)
             time.sleep(3)
@@ -207,7 +215,8 @@ def walk():
     frame("marked")
     photograph("after", "after")
 
-    send = scroll_to(lambda seen: by_id(seen, "planogram-send"))
+    send = scroll_to(lambda seen: by_id(seen, "planogram-send"), 8, 1545)
+    record(bool(send), "The shelf can be sent")
     frame("send-ask")
     tap(send)
     time.sleep(2)

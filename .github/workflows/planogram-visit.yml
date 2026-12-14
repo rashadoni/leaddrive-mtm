@@ -15,6 +15,11 @@ on:
         type: choice
         options: [az, ru, en]
         default: az
+      stop:
+        description: Which stop of today's route to visit.
+        type: choice
+        options: ["1", "2", "3"]
+        default: "1"
       missing:
         description: The product to mark as missing, as the planogram names it.
         type: string
@@ -90,7 +95,7 @@ jobs:
           sudo chown -R "$USER" "$ANDROID_HOME"
           (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install emulator >/dev/null
           posters="$ANDROID_HOME/emulator/resources/Toren1BD.posters"
-          printf 'poster wall\nsize 1.5 2\nposition 0.05 0 -2.3\nrotation 0 0 0\ndefault poster.png\n\nposter table\nsize 1 1\nposition -2.205 -0.077 3.949\nrotation -90 0 120\n' > "$posters"
+          printf 'poster wall\nsize 1.25 1.667\nposition -0.08 0 -1.75\nrotation 0 0 0\ndefault poster.png\n\nposter table\nsize 1 1\nposition -2.205 -0.077 3.949\nrotation -90 0 120\n' > "$posters"
           cat "$posters"
 
       - name: Check the shelf in a visit
@@ -101,6 +106,7 @@ jobs:
           E2E_REF: ${{ steps.build.outputs.sha }}
           E2E_SCREEN: 720x1600@320
           E2E_LANG: ${{ inputs.lang || 'az' }}
+          E2E_STOP: ${{ inputs.stop || '1' }}
           E2E_MISSING: ${{ inputs.missing || 'Maye sabun, bal 300 ml' }}
           E2E_AGENT_COMPANY: ${{ secrets.E2E_GUIDE_COMPANY }}
           E2E_AGENT_EMAIL: ${{ secrets.E2E_GUIDE_EMAIL }}
