@@ -10,6 +10,15 @@ name: Planogram visit
 on:
   workflow_dispatch:
     inputs:
+      walk:
+        description: What to walk - a shelf in a visit, or a client's order (scripts/e2e/order_walk.py).
+        type: choice
+        options: [planogram_visit, order_walk]
+        default: planogram_visit
+      product:
+        description: The product to order, as it is searched for, in plain Latin letters.
+        type: string
+        default: "sabun"
       lang:
         description: Language of the app.
         type: choice
@@ -107,6 +116,7 @@ jobs:
           E2E_SCREEN: 720x1600@320
           E2E_LANG: ${{ inputs.lang || 'az' }}
           E2E_STOP: ${{ inputs.stop || '1' }}
+          E2E_PRODUCT: ${{ inputs.product || 'sabun' }}
           E2E_MISSING: ${{ inputs.missing || 'Maye sabun, bal 300 ml' }}
           E2E_AGENT_COMPANY: ${{ secrets.E2E_GUIDE_COMPANY }}
           E2E_AGENT_EMAIL: ${{ secrets.E2E_GUIDE_EMAIL }}
@@ -120,12 +130,12 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back virtualscene -camera-front emulated -timezone Asia/Baku
-          script: python3 scripts/e2e/planogram_visit.py "${{ steps.build.outputs.apk }}"
+          script: python3 "scripts/e2e/${{ inputs.walk || 'planogram_visit' }}.py" "${{ steps.build.outputs.apk }}"
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: planogram-visit-${{ inputs.lang || 'az' }}
+          name: ${{ inputs.walk || 'planogram_visit' }}-${{ inputs.lang || 'az' }}
           path: planogram-visit
           retention-days: 7
           if-no-files-found: warn
