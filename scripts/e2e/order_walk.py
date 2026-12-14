@@ -84,7 +84,6 @@ def walk():
         film.frame(name)
         print(name, "row" if row else "no row", [n.get("resource-id") or n.get("text") for n in film.dump()][2:8], flush=True)
 
-    press("more-action-Profile", "try-profile")
     press("more-action-AgentOrders", "try-orders")
     print(shell("top -H -b -n 1 -m 12", check=False), flush=True)
     print(base.adb("logcat", "-d", "-s", "ReactNativeJS:V", "ReactNative:V", "AndroidRuntime:V", check=False)[-5000:], flush=True)
