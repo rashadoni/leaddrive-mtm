@@ -37,9 +37,9 @@ PLACE = (49.8671, 40.4093)  # the first stop of the prepared route
 SHELF = os.path.abspath("scripts/e2e/planogram-shelf")
 FRAMES = f"{base.OUT}/frames"
 WORDS = {
-    "az": {"start": "Günə başla", "go": "Davam et", "route": "Marşrut", "arrived": "Gəldim — ziyarətə başla", "here": "Artıq buradayam", "shutter": "Foto çək", "keep": "Fotonu saxla", "missing": "Yoxdur", "visit": "Planoqram"},
-    "ru": {"start": "Начать день", "go": "Продолжить", "route": "Маршрут", "arrived": "Я приехал — начать визит", "here": "Я уже на месте", "shutter": "Сделать фото", "keep": "Сохранить фото", "missing": "Нет", "visit": "Планограмма"},
-    "en": {"start": "Start day", "go": "Continue", "route": "Route", "arrived": "I've arrived — start visit", "here": "I'm already here", "shutter": "Take photo", "keep": "Save photo", "missing": "Missing", "visit": "Planogram"},
+    "az": {"start": "Günə başla", "go": "Davam et", "route": "Marşrut", "begin": "Marşruta başla", "arrived": "Gəldim — ziyarətə başla", "here": "Artıq buradayam", "shutter": "Foto çək", "keep": "Fotonu saxla", "missing": "Yoxdur", "visit": "Planoqram"},
+    "ru": {"start": "Начать день", "go": "Продолжить", "route": "Маршрут", "begin": "Начать маршрут", "arrived": "Я приехал — начать визит", "here": "Я уже на месте", "shutter": "Сделать фото", "keep": "Сохранить фото", "missing": "Нет", "visit": "Планограмма"},
+    "en": {"start": "Start day", "go": "Continue", "route": "Route", "begin": "Start route", "arrived": "I've arrived — start visit", "here": "I'm already here", "shutter": "Take photo", "keep": "Save photo", "missing": "Missing", "visit": "Planogram"},
 }[LANG]
 
 
@@ -163,7 +163,16 @@ def walk():
         time.sleep(4)
         until("The workday runs", lambda seen: named(seen, WORDS["route"]) and not starts(seen, WORDS["start"]) and not any(n.get("resource-id", "").startswith("app-choice") for n in seen) and seen[0], 150, "day")
     tap(named(dump(), WORDS["route"]))
-    arrive = until("The route shows the stop and offers to arrive", lambda seen: planogram_row(seen) or starts(seen, WORDS["arrived"]) or starts(seen, WORDS["here"]), 120, "route")
+    arrival = lambda seen: planogram_row(seen) or starts(seen, WORDS["arrived"]) or starts(seen, WORDS["here"])
+    until("The route of the day is open", lambda seen: starts(seen, WORDS["begin"]) or arrival(seen), 120, "route")
+    if starts(dump(), WORDS["begin"]):
+        tap(starts(dump(), WORDS["begin"]))
+        until("The route runs", lambda seen: not starts(seen, WORDS["begin"]) and by_id(seen, "guide-spot-tab.Route"), 90, "route-runs")
+    arrive = scroll_to(arrival)
+    frame("arrive")
+    record(bool(arrive), "The stop offers to arrive")
+    if not arrive:
+        raise SystemExit(base.finish())
     if not planogram_row(dump()):
         tap(arrive)
     tap(until("In the visit there is «Planoqram»", planogram_row, 150, "visit"))
@@ -209,8 +218,9 @@ def main(apk):
         return base.finish()
     shell(f"appops set {PKG} android:access_background_location allow; pm grant {PKG} android.permission.ACCESS_BACKGROUND_LOCATION", check=False)
     shell(f"cmd locale set-app-locales {PKG} --user 0 --locales {LANG}", check=False)
+    shell(f"dumpsys deviceidle whitelist +{PKG}", check=False)  # or a card about the battery covers the route
     # A clean status bar: the clock of the film does not jump between pictures.
-    shell("settings put global sysui_demo_allowed 1; am broadcast -a com.android.systemui.demo -e command enter; am broadcast -a com.android.systemui.demo -e command clock -e hhmm 1000; am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false; am broadcast -a com.android.systemui.demo -e command notifications -e visible false; am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e mobile hide", check=False)
+    shell("settings put global sysui_demo_allowed 1; am broadcast -a com.android.systemui.demo -e command enter; am broadcast -a com.android.systemui.demo -e command clock -e hhmm $(date +%H%M); am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false; am broadcast -a com.android.systemui.demo -e command notifications -e visible false; am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e mobile hide", check=False)
     stop = threading.Event()
     threading.Thread(target=stay_here, args=(stop,), daemon=True).start()
     time.sleep(10)

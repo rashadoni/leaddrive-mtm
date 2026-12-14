@@ -113,7 +113,7 @@ jobs:
           cores: 3
           ram-size: 4096M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back virtualscene -camera-front emulated
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back virtualscene -camera-front emulated -timezone Asia/Baku
           script: python3 scripts/e2e/planogram_visit.py "${{ steps.build.outputs.apk }}"
 
       - uses: actions/upload-artifact@v4
