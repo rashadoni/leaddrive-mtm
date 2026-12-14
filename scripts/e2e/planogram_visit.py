@@ -139,16 +139,34 @@ def photograph(stage, picture):
     frame(f"{stage}-kept")
 
 
+def skip_the_guide():
+    """The first-run guide lies over «Today» a second after it opens: what is under it is seen, not pressed."""
+    for _ in range(12):
+        skip = by_id(dump(), "guide-skip")
+        if skip:
+            tap(skip)
+            time.sleep(2)
+            return
+        time.sleep(1.5)
+
+
+def planogram_row(seen):
+    """In a visit: the row «Planoqram», not the title of the shelf's own screen."""
+    return next((n for n in seen if re.search(rf"(^|, ){WORDS['visit']}", n.get("content-desc", "")) and n["box"][1] > 200), None)
+
+
 def walk():
-    until("«Today» offers to start the day", lambda seen: starts(seen, WORDS["start"]), 150, "today")
-    tap(starts(dump(), WORDS["start"]))
-    time.sleep(4)
-    until("The workday runs", lambda seen: named(seen, WORDS["route"]) and not starts(seen, WORDS["start"]) and not any(n.get("resource-id", "").startswith("app-choice") for n in seen) and seen[0], 150, "day")
+    skip_the_guide()
+    start = until("«Today» is open", lambda seen: starts(seen, WORDS["start"]) or (named(seen, WORDS["route"]) and by_id(seen, "guide-spot-today.workday")), 90, "today")
+    if starts(dump(), WORDS["start"]):
+        tap(start)
+        time.sleep(4)
+        until("The workday runs", lambda seen: named(seen, WORDS["route"]) and not starts(seen, WORDS["start"]) and not any(n.get("resource-id", "").startswith("app-choice") for n in seen) and seen[0], 150, "day")
     tap(named(dump(), WORDS["route"]))
-    arrive = until("The route shows the first stop and offers to arrive", lambda seen: starts(seen, WORDS["arrived"]) or starts(seen, WORDS["here"]), 120, "route")
-    tap(arrive)
-    open_shelf = until("In the visit there is «Planoqram»", lambda seen: next((n for n in seen if re.match(rf"(.*, )?{WORDS['visit']}", n.get("content-desc", "")) and n["box"][1] > 200), None), 150, "visit")
-    tap(open_shelf)
+    arrive = until("The route shows the stop and offers to arrive", lambda seen: planogram_row(seen) or starts(seen, WORDS["arrived"]) or starts(seen, WORDS["here"]), 120, "route")
+    if not planogram_row(dump()):
+        tap(arrive)
+    tap(until("In the visit there is «Planoqram»", planogram_row, 150, "visit"))
     until("The shelf opens", lambda seen: by_id(seen, "planogram-back") and (by_id(seen, "planogram-photo-before") or seen[0]), 60, "shelf")
     photograph("before", "before")
 
@@ -196,6 +214,7 @@ def main(apk):
     stop = threading.Event()
     threading.Thread(target=stay_here, args=(stop,), daemon=True).start()
     time.sleep(10)
+    print("cameras: " + "; ".join(re.findall(r"Number of camera devices: \d+|Facing: \w+|Device \d+ maps[^\n]*", shell("dumpsys media.camera", check=False))), flush=True)
     adb("logcat", "-c", check=False)
     shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1")
     try:
