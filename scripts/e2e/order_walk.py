@@ -95,10 +95,17 @@ def walk():
     more()
     press("notification-bell", "first-more-bell")
     native("first-more-bell")
-    tap(film.named(film.dump(), film.WORDS["route"]))
+    shell(f"am force-stop {PKG}")
     time.sleep(2)
-    press("notification-bell", "route-bell")
-    native("route-bell")
+    shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1")
+    film.until("The app opens again, signed in", lambda seen: film.named(seen, STATUS["more"]), 120)
+    time.sleep(5)
+    more()
+    press("notification-bell", "again-more-bell")
+    native("again-more-bell")
+    shell("input keyevent 4")
+    time.sleep(2)
+    press("more-action-AgentOrders", "again-more-orders")
 
 
 if __name__ == "__main__":
