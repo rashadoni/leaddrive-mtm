@@ -179,8 +179,12 @@ def walk():
         raise SystemExit(base.finish())
     if not planogram_row(dump()):
         tap(arrive)
-        time.sleep(6)
+        time.sleep(8)
         frame("arrived")
+        running = by_id(dump(), "guide-spot-route.first")
+        if running and not planogram_row(dump()):
+            tap(running)
+            time.sleep(3)
     for _ in range(20):
         if planogram_row(dump()):
             break
