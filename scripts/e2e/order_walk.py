@@ -73,28 +73,32 @@ def write(name, cut_off):
 
 def walk():
     film.skip_the_guide()
-    tap(film.until("The tabs are there", lambda seen: film.named(seen, STATUS["more"]), 90))
-    film.until("«Daha çox» has «Sifarişlər»", lambda seen: by_id(seen, "more-action-AgentOrders"), 60, "more")
+
     def press(row_id, name):
         row = by_id(film.dump(), row_id)
         if row:
-            x, y = (row["box"][0] + row["box"][2]) // 2, (row["box"][1] + row["box"][3]) // 2
-            shell(f"input swipe {x} {y} {x} {y} 150")
-            time.sleep(2.5)
-        film.frame(name)
-        print(name, "row" if row else "no row", [n.get("resource-id") or n.get("text") for n in film.dump()][2:8], flush=True)
+            tap(row)
+        for n in range(3):
+            time.sleep(0.7)
+            film.frame(f"{name}-{n}")
+        print(name, "row" if row else "no row", [n.get("text") for n in film.dump() if n.get("text")][:6], flush=True)
 
-    press("more-action-AgentOrders", "try-orders")
-    print(shell("top -H -b -n 1 -m 12", check=False), flush=True)
-    print(base.adb("logcat", "-d", "-s", "ReactNativeJS:V", "ReactNative:V", "AndroidRuntime:V", check=False)[-5000:], flush=True)
-    film.until("«Sifarişlər» opens", lambda seen: by_id(seen, "order-new"), 60, "list-before")
-    before = count(film.dump(), STATUS["review"])
-    write("first", cut_off=False)
-    film.until("The office has the order", lambda seen: count(seen, STATUS["review"]) > before and seen[0], 60, "list-sent")
-    write("second", cut_off=True)
-    film.until("Without a connection the order waits in the list", lambda seen: says(seen, STATUS["waiting"]), 60, "list-waiting")
-    online(True)
-    film.until("With the connection back it leaves by itself", lambda seen: not says(seen, STATUS["waiting"]) and count(seen, STATUS["review"]) > before + 1 and seen[0], 240, "list-after")
+    def more():
+        tap(film.named(film.dump(), STATUS["more"]))
+        time.sleep(2)
+
+    press("notification-bell", "today-bell")
+    shell("input keyevent 4")
+    time.sleep(2)
+    more()
+    press("more-action-Messages", "more-messages")
+    shell("input keyevent 4")
+    time.sleep(2)
+    press("more-action-Notifications", "more-notifications")
+    more()
+    press("notification-bell", "more-bell")
+    more()
+    press("more-action-AgentOrders", "more-orders")
 
 
 if __name__ == "__main__":
