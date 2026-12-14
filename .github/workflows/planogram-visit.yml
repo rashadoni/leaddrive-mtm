@@ -105,9 +105,9 @@ jobs:
           E2E_EXPECTED_VERSION: ${{ steps.build.outputs.version }}
           E2E_REF: ${{ steps.build.outputs.sha }}
           E2E_SCREEN: 720x1600@320
-          E2E_LANG: ${{ inputs.lang || 'ru' }}
-          E2E_STOP: ${{ inputs.stop || '3' }}
-          E2E_MISSING: ${{ inputs.missing || 'Жидкое мыло, мёд 300 мл' }}
+          E2E_LANG: ${{ inputs.lang || 'en' }}
+          E2E_STOP: ${{ inputs.stop || '4' }}
+          E2E_MISSING: ${{ inputs.missing || 'Liquid soap, honey 300 ml' }}
           E2E_AGENT_COMPANY: ${{ secrets.E2E_GUIDE_COMPANY }}
           E2E_AGENT_EMAIL: ${{ secrets.E2E_GUIDE_EMAIL }}
           E2E_AGENT_PASSWORD: ${{ secrets.E2E_GUIDE_PASSWORD }}
@@ -125,7 +125,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: planogram-visit-${{ inputs.lang || 'ru' }}
+          name: planogram-visit-${{ inputs.lang || 'en' }}
           path: planogram-visit
           retention-days: 7
           if-no-files-found: warn
