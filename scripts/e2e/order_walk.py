@@ -75,14 +75,21 @@ def walk():
     film.skip_the_guide()
     tap(film.until("The tabs are there", lambda seen: film.named(seen, STATUS["more"]), 90))
     film.until("«Daha çox» has «Sifarişlər»", lambda seen: by_id(seen, "more-action-AgentOrders"), 60, "more")
-    for attempt in range(3):
-        row = by_id(film.dump(), "more-action-AgentOrders")
-        if not row:
-            break
-        tap(row)
-        time.sleep(1)
-        film.frame(f"opening-{attempt}")
-        time.sleep(3)
+    def press(row_id, name):
+        row = by_id(film.dump(), row_id)
+        if row:
+            tap(row)
+            time.sleep(2.5)
+        film.frame(name)
+        print(name, "row" if row else "no row", [n.get("resource-id") or n.get("text") for n in film.dump()][2:8], flush=True)
+
+    press("more-action-Notifications", "try-bell")
+    shell("input keyevent 4")
+    time.sleep(2)
+    press("more-action-AgentOrders", "try-orders")
+    print(shell("top -H -b -n 1 -m 12", check=False), flush=True)
+    press("more-action-Notifications", "try-bell-again")
+    print(base.adb("logcat", "-d", "-s", "ReactNativeJS:V", "ReactNative:V", "unknown:ReactNative:V", "AndroidRuntime:V", check=False)[-5000:], flush=True)
     film.until("«Sifarişlər» opens", lambda seen: by_id(seen, "order-new"), 60, "list-before")
     before = count(film.dump(), STATUS["review"])
     write("first", cut_off=False)
