@@ -33,6 +33,13 @@ on:
         description: The product to mark as missing, as the planogram names it.
         type: string
         default: "Maye sabun, bal 300 ml"
+      build_run:
+        description: >-
+          Run of «Build Android APK» made with emulator_build. Needed by the order: the emulator translates the
+          handset's ARM code, and there Math.random() leaves its range - every navigator gets one and the same key,
+          and no screen over the tabs opens from «Daha çox» (2026-12-14). A handset is not affected.
+        type: string
+        required: false
       release_tag:
         description: Published release tag built from main; empty takes the newest one.
         type: string
@@ -43,6 +50,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: planogram-visit
@@ -55,6 +63,7 @@ jobs:
     timeout-minutes: 35
     env:
       RELEASE_TAG: ${{ inputs.release_tag }}
+      BUILD_RUN: ${{ inputs.build_run }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -66,6 +75,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          if [ -n "$BUILD_RUN" ]; then
+            [[ "$BUILD_RUN" =~ ^[0-9]+$ ]] || exit 1
+            [ "$(gh run view "$BUILD_RUN" --json workflowName --jq .workflowName)" = "Build Android APK" ] || { echo "::error::run $BUILD_RUN is not a build of the app"; exit 1; }
+            sha=$(gh run view "$BUILD_RUN" --json headSha --jq .headSha)
+            gh run download "$BUILD_RUN" --dir apk
+            apk=$(ls apk/*/*.apk)
+            [[ "$apk" =~ ^apk/[a-zA-Z0-9._/-]+\.apk$ ]] || exit 1
+            (cd "$(dirname "$apk")" && sha256sum -c ./*.apk.sha256)
+            {
+              echo "apk=$apk"
+              echo "sha=$sha"
+              echo "version=$(basename "$apk" .apk | sed -E 's/^.*-v//')"
+            } >> "$GITHUB_OUTPUT"
+            echo "### Build under test: run \`$BUILD_RUN\`" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           tag="$RELEASE_TAG"
           if [ -z "$tag" ]; then
             for candidate in $(gh release list --limit 40 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[].tagName'); do
