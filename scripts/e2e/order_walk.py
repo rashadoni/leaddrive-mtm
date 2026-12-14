@@ -78,18 +78,16 @@ def walk():
     def press(row_id, name):
         row = by_id(film.dump(), row_id)
         if row:
-            tap(row)
+            x, y = (row["box"][0] + row["box"][2]) // 2, (row["box"][1] + row["box"][3]) // 2
+            shell(f"input swipe {x} {y} {x} {y} 150")
             time.sleep(2.5)
         film.frame(name)
         print(name, "row" if row else "no row", [n.get("resource-id") or n.get("text") for n in film.dump()][2:8], flush=True)
 
-    press("more-action-Notifications", "try-bell")
-    shell("input keyevent 4")
-    time.sleep(2)
+    press("more-action-Profile", "try-profile")
     press("more-action-AgentOrders", "try-orders")
     print(shell("top -H -b -n 1 -m 12", check=False), flush=True)
-    press("more-action-Notifications", "try-bell-again")
-    print(base.adb("logcat", "-d", "-s", "ReactNativeJS:V", "ReactNative:V", "unknown:ReactNative:V", "AndroidRuntime:V", check=False)[-5000:], flush=True)
+    print(base.adb("logcat", "-d", "-s", "ReactNativeJS:V", "ReactNative:V", "AndroidRuntime:V", check=False)[-5000:], flush=True)
     film.until("«Sifarişlər» opens", lambda seen: by_id(seen, "order-new"), 60, "list-before")
     before = count(film.dump(), STATUS["review"])
     write("first", cut_off=False)
