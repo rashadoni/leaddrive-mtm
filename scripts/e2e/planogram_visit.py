@@ -168,7 +168,10 @@ def walk():
     if starts(dump(), WORDS["begin"]):
         tap(starts(dump(), WORDS["begin"]))
         until("The route runs", lambda seen: not starts(seen, WORDS["begin"]) and by_id(seen, "guide-spot-tab.Route"), 90, "route-runs")
-    arrive = scroll_to(arrival)
+    if not arrival(dump()):
+        tap(by_id(dump(), "guide-spot-route.first"))
+        time.sleep(3)
+    arrive = arrival(dump()) or scroll_to(arrival, 6)
     frame("arrive")
     record(bool(arrive), "The stop offers to arrive")
     if not arrive:
