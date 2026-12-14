@@ -97,7 +97,7 @@ jobs:
         # arithmetic, so the sum is done by the shell.)
         run: |
           export MTM_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
-          ./gradlew assembleRelease bundleRelease --no-daemon --no-parallel --max-workers=2 --console=plain --stacktrace
+          ./gradlew assembleRelease bundleRelease ${{ inputs.emulator_build && '-PreactNativeArchitectures=x86_64' || '' }} --no-daemon --no-parallel --max-workers=2 --console=plain --stacktrace
 
       - name: Rename APK with version
         if: steps.scope.outputs.build == 'true'
