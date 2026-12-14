@@ -1,0 +1,131 @@
+name: Planogram visit
+
+# «Planoqram» in a visit on a clean emulator: the published build of main, the
+# film company's demo agent, Android's own camera looking at a drawn shelf
+# (scripts/e2e/planogram_visit.py says what is walked and what it writes). Its
+# pictures are what the guide about planograms is cut from.
+#
+# By hand only: every run writes a workday, a visit and photos of the demo
+# agent, and needs a route for today prepared in the office first.
+on:
+  workflow_dispatch:
+    inputs:
+      lang:
+        description: Language of the app.
+        type: choice
+        options: [az, ru, en]
+        default: az
+      stop:
+        description: Which stop of today's route to visit.
+        type: choice
+        options: ["1", "2", "3", "4"]
+        default: "1"
+      missing:
+        description: The product to mark as missing, as the planogram names it.
+        type: string
+        default: "Maye sabun, bal 300 ml"
+      release_tag:
+        description: Published release tag built from main; empty takes the newest one.
+        type: string
+        required: false
+  push:
+    branches: ["claude/planogram-visit-e2e**"]
+    paths: ["scripts/e2e/planogram_visit.py", "scripts/e2e/planogram-shelf/**", ".github/workflows/planogram-visit.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: planogram-visit
+  cancel-in-progress: false
+
+jobs:
+  walk:
+    name: a shelf checked in a visit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Pick the build of main and verify its checksum
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$RELEASE_TAG"
+          if [ -z "$tag" ]; then
+            for candidate in $(gh release list --limit 40 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[].tagName'); do
+              if gh release view "$candidate" --json body --jq .body | grep -q '(branch main)'; then
+                tag="$candidate"
+                break
+              fi
+            done
+          fi
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-build[0-9]+$ ]] || { echo "::error::no release of main to film"; exit 1; }
+          gh release view "$tag" --json body --jq .body | grep -q '(branch main)' || { echo "::error::$tag was not built from main"; exit 1; }
+          mkdir apk
+          gh release download "$tag" --dir apk --pattern '*.apk' --pattern '*.apk.sha256'
+          (cd apk && sha256sum -c ./*.apk.sha256)
+          apk=$(ls apk/*.apk)
+          [[ "$apk" =~ ^apk/[a-zA-Z0-9._-]+\.apk$ ]] || exit 1
+          {
+            echo "tag=$tag"
+            echo "apk=$apk"
+            echo "sha=$(gh release view "$tag" --json targetCommitish --jq .targetCommitish)"
+            echo "version=$(printf '%s' "$tag" | sed -E 's/^v([0-9]+\.[0-9]+\.[0-9]+)-build[0-9]+$/\1/')"
+          } >> "$GITHUB_OUTPUT"
+          echo "### Build under test: \`$tag\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The emulator's room has a wall to hang a picture on, behind the camera's
+      # back. It moves right in front of it, in the shape of the shelf photos.
+      - name: Hang a shelf in front of the camera
+        run: |
+          set -euo pipefail
+          sudo chown -R "$USER" "$ANDROID_HOME"
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install emulator >/dev/null
+          posters="$ANDROID_HOME/emulator/resources/Toren1BD.posters"
+          printf 'poster wall\nsize 1.43 1.906\nposition 0.03 -0.2 -1\nrotation 0 0 0\ndefault poster.png\n\nposter table\nsize 1 1\nposition -2.205 -0.077 3.949\nrotation -90 0 120\n' > "$posters"
+          cat "$posters"
+
+      - name: Check the shelf in a visit
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env:
+          E2E_OUT: planogram-visit
+          E2E_EXPECTED_VERSION: ${{ steps.build.outputs.version }}
+          E2E_REF: ${{ steps.build.outputs.sha }}
+          E2E_SCREEN: 720x1600@320
+          E2E_LANG: ${{ inputs.lang || 'az' }}
+          E2E_STOP: ${{ inputs.stop || '1' }}
+          E2E_MISSING: ${{ inputs.missing || 'Maye sabun, bal 300 ml' }}
+          E2E_AGENT_COMPANY: ${{ secrets.E2E_GUIDE_COMPANY }}
+          E2E_AGENT_EMAIL: ${{ secrets.E2E_GUIDE_EMAIL }}
+          E2E_AGENT_PASSWORD: ${{ secrets.E2E_GUIDE_PASSWORD }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: Galaxy Nexus
+          cores: 3
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back virtualscene -camera-front emulated -timezone Asia/Baku
+          script: python3 scripts/e2e/planogram_visit.py "${{ steps.build.outputs.apk }}"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: planogram-visit-${{ inputs.lang || 'az' }}
+          path: planogram-visit
+          retention-days: 7
+          if-no-files-found: warn
