@@ -82,16 +82,16 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      # The emulator's room has a wall and a table to hang pictures on, both out
-      # of the camera's first look. A third place, right in front of it.
+      # The emulator's room has a wall to hang a picture on, behind the camera's
+      # back. It moves right in front of it, in the shape of the shelf photos.
       - name: Hang a shelf in front of the camera
         run: |
           set -euo pipefail
           sudo chown -R "$USER" "$ANDROID_HOME"
           (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install emulator >/dev/null
           posters="$ANDROID_HOME/emulator/resources/Toren1BD.posters"
+          printf 'poster wall\nsize 1.5 2\nposition 0.05 0 -2.3\nrotation 0 0 0\ndefault poster.png\n\nposter table\nsize 1 1\nposition -2.205 -0.077 3.949\nrotation -90 0 120\n' > "$posters"
           cat "$posters"
-          printf '\nposter shelf\nsize 1.5 2\nposition 0 0 -1.9\nrotation 0 0 0\ndefault poster.png\n' >> "$posters"
 
       - name: Check the shelf in a visit
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0

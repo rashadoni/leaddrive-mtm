@@ -112,7 +112,7 @@ def scroll_to(check, swipes=14):
 
 def hang(picture):
     """Put this picture of a shelf in front of the camera."""
-    answer = adb("emu", "virtualscene-image", "shelf", f"{SHELF}/{picture}.jpg", check=False)
+    answer = adb("emu", "virtualscene-image", "wall", f"{SHELF}/{picture}.jpg", check=False)
     print("camera: " + answer.strip()[:160], flush=True)
 
 
@@ -134,7 +134,7 @@ def photograph(stage, picture):
     tap(shutter)
     keep = until(f"«{stage}»: the photo is taken", lambda seen: starts(seen, WORDS["keep"]), 120, f"{stage}-taken")
     tap(keep)
-    until(f"«{stage}»: the photo is kept, the shelf is back", lambda seen: by_id(seen, "planogram-back") and seen[0], 60)
+    until(f"«{stage}»: the photo is kept, the shelf is back", lambda seen: not starts(seen, WORDS["keep"]) and (by_id(seen, "planogram-back") or by_id(seen, "planogram-send") or by_id(seen, f"planogram-photo-{stage}")), 60)
     time.sleep(1.5)
     frame(f"{stage}-kept")
 
