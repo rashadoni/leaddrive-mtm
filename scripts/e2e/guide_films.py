@@ -61,8 +61,10 @@ def press(name, check, timeout=60, scroll=0, floor=1440, after=1.8):
     """Find it (scrolling if need be), keep the screen, press."""
     film.until(f"{now}: {name}", (lambda seen: seen and (check(seen) or (scroll and seen[0]))), timeout)
     node = check(film.dump())
-    if scroll and not (node and 130 < node["box"][1] and node["box"][3] < floor):
-        node = film.scroll_to(check, scroll, floor)
+    # A row cut by the tab bar or a panel is a thin strip: pressed there, nobody sees what was pressed.
+    whole = lambda n: n and 130 < n["box"][1] and n["box"][3] < floor and n["box"][3] - n["box"][1] >= 44
+    if scroll and not whole(node):
+        node = film.scroll_to(lambda seen: (lambda n: n if whole(n) else None)(check(seen)), scroll, floor)
     record(bool(node), f"{now}: «{name}» can be pressed")
     if not node:
         film.frame(f"{now}-no-{name}")
@@ -108,6 +110,34 @@ def go(word, name):
     time.sleep(4)
 
 
+def tidy():
+    """Off film: what an earlier run left open — a visit, an old workday."""
+    seen = film.dump()
+    if says("Günü bağla")(seen) or says("Günü bitir")(seen):
+        tap(tab("Marşrut"))
+        time.sleep(5)
+        if says("Ziyarəti aç")(film.dump()):
+            tap(says("Ziyarəti aç")(film.dump()))
+            time.sleep(4)
+            finish = says("Ziyarəti bitir")(film.dump()) or film.scroll_to(says("Ziyarəti bitir"), 6, 1560)
+            if finish:
+                tap(finish)
+                time.sleep(6)
+                film.frame("tidy-visit")
+        tap(tab("Bu gün"))
+        time.sleep(4)
+    close = says("Günü bağla")(film.dump())
+    if close:
+        tap(close)
+        time.sleep(3)
+        film.frame("tidy-close")
+        sure = says("İndi bağla")(film.dump())
+        if sure:
+            tap(sure)
+        film.until("The old workday is closed", lambda seen: says("Günə başla")(seen), 90)
+        time.sleep(3)
+
+
 def day():
     look("today", any_of(says("Günə başla"), says("Günü bitir")))
     if not says("Günə başla")(film.dump()):
@@ -124,7 +154,7 @@ def day():
 def visit():
     film.PLACE = CLINIC
     go("Marşrut", "route-tab")
-    film.until("visit: the route", lambda seen: says("Marşruta başla")(seen) or film.stop_card(seen) or says("Gəldim")(seen), 90)
+    film.until("visit: the route", lambda seen: says("Marşruta başla")(seen) or film.stop_card(seen) or says("Gəldim")(seen) or None, 90)
     look("route")
     if says("Marşruta başla")(film.dump()):
         press("begin", says("Marşruta başla"))
@@ -137,7 +167,8 @@ def visit():
             tap(card)
             time.sleep(3)
     press("arrive", arrive, scroll=5)
-    look("in-visit", says("Ziyarəti bitir"), 90, 5)
+    press("open-visit", says("Ziyarəti aç"), 90)
+    look("in-visit", says("Foto"), 60, 3)
     shell("input swipe 360 1100 360 600 500")
     look("in-visit-low", wait=2)
     press("finish", says("Ziyarəti bitir"), scroll=6)
@@ -155,6 +186,15 @@ def places():
     go("Müştərilər", "clients-tab")
     press("places", says("Məkanlar", 0, 420))
     time.sleep(3)
+
+
+def people():
+    """The clients' list: the tab opens on whichever of its two halves was seen last."""
+    go("Müştərilər", "clients-tab")
+    half = says("Müştərilər", 300, 420)(film.dump())
+    if half and not says("Həkim əlavə et")(film.dump()):
+        tap(half)
+        time.sleep(4)
 
 
 def pin():
@@ -180,7 +220,7 @@ def pin():
 
 
 def moved():
-    go("Müştərilər", "clients-tab")
+    people()
     press("doctor", says("Tural"), scroll=6)
     look("card", says("Dəyişiklik təklif et"), 60, 3)
     press("propose", says("Dəyişiklik təklif et"), scroll=6)
@@ -197,9 +237,9 @@ def moved():
 
 
 def doctor():
-    go("Müştərilər", "clients-tab")
+    people()
     press("add", says("Həkim əlavə et"))
-    look("form", says("Menecerə gedəcək") if False else says("Ad və soyad"), 60)
+    look("form", says("Ad və soyad"), 60)
     write("name", lambda seen: next((n for n in seen if n.get("class") == "android.widget.EditText"), None), "Samir Nuriyev")
     write("specialty", the("doctor-create-specialty"), "Ter", scroll=4)
     press("specialty-pick", says("Terapevt"), scroll=3)
@@ -212,12 +252,12 @@ def doctor():
 
 def plan():
     go("Marşrut", "route-tab")
-    press("plan", says("arşrut", 0, 330) if False else any_of(the("route-section-plan"), says("Marşrut qur", 0, 420), says("Mənim marşrutumu qur"), says("Planla", 0, 420)))
+    press("plan", the("route-section-plan"))
     look("who", says("Kimə baş çəkəcəksiniz?"), 60, 4)
-    press("doctors", any_of(says("Həkimlər"), says("Bütün müştərilər")), scroll=3)
-    press("first", says("Tural"), scroll=7)
-    press("second", says("Aysel"), scroll=7)
-    press("tomorrow", the("mtm-mobile-self-plan-day-tomorrow"), scroll=8)
+    press("doctors", says("Həkimlər", 250, 420))
+    press("first", says("Tural"), scroll=7, floor=1190)
+    press("second", says("Aysel"), scroll=7, floor=1190)
+    press("tomorrow", the("mtm-mobile-self-plan-day-tomorrow"))
     look("chosen", wait=4)
     press("save", says("Marşrutu yadda saxla"), scroll=6, floor=1590)
     look("saved", any_of(says("Marşrut yadda saxlanıldı"), says("Marşrut menecerə göndərildi")), 60)
@@ -252,6 +292,11 @@ FILMS = {"day": day, "visit": visit, "pin": pin, "moved": moved, "doctor": docto
 def walk():
     global now
     film.skip_the_guide()
+    film.until("The tabs are there", says("Daha çox", 1470), 90)
+    try:
+        tidy()
+    except SystemExit:
+        print("--- tidy stopped", flush=True)
     wanted = [name for name in os.environ.get("E2E_FILMS", "").replace(" ", "").split(",") if name] or list(FILMS)
     for name in wanted:
         now = name
