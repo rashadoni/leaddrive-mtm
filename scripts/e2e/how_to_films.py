@@ -27,6 +27,9 @@ from guide_films import any_of, says, the
 MOVES = re.compile(r"\d|Sinxron|Göndəril|Yenilə|GPS|dəq|saniyə")
 
 
+SHOPS = [(49.8671, 40.4093), (49.8403, 40.3818), (49.8472, 40.4115), (49.8705, 40.4021)]
+
+
 def said(seen):
     return [w for w in ((n.get("text") or n.get("content-desc") or "").strip() for n in seen) if w and not MOVES.search(w)]
 
@@ -100,19 +103,14 @@ def arrive_somewhere():
     film.until("visit: the plan can be changed", says("Dərc edilmiş planı dəyişirsiniz"), 60)
     time.sleep(3)
     film.frame("visit-plan-1")
-    chip = find(says("Klinikalar"), 6, 1330)
-    record(bool(chip), "visit: clinics can be chosen")
+    chip = find(says("Digər təşkilatlar"), 6, 1330)
+    record(bool(chip), "visit: a shop can be chosen")
     tap(chip)
-    time.sleep(3)
-    clinic = find(says("Bahar Klinikası"), 7, 1330)
-    if clinic:
-        tap(clinic)
+    time.sleep(4)
+    shop = find(says("Market"), 7, 1330)
+    if shop:
+        tap(shop)
         time.sleep(3)
-        film.frame("visit-plan-2")
-        itself = find(the("planning-clinic-add-itself"), 4, 1330)
-        if itself:
-            tap(itself)
-            time.sleep(3)
     film.frame("visit-plan-3")
     save = any_of(says("yadda saxla", 1400), says("dərc et", 1400), says("Hazırdır", 1400))(film.dump())
     if save:
@@ -127,16 +125,28 @@ def arrive_somewhere():
     for _ in range(3):
         shell("input swipe 360 1000 360 500 400")
         time.sleep(1)
-    stop = says("Bahar Klinikası", 260, 1330)(film.dump())
+    stop = says("Market", 200, 1330)(film.dump())
     film.frame("visit-stop")
-    if stop:
-        tap(stop)
-        time.sleep(3)
-        arrive = find(any_of(says("Gəldim — ziyarətə başla"), says("Artıq buradayam")), 4, 1560)
-        if arrive:
-            tap(arrive)
-            time.sleep(10)
-        film.frame("visit-arrived")
+    if not stop:
+        return
+    tap(stop)
+    time.sleep(3)
+    # The shops stand where the planogram walk has its stops; the panel says how far the phone is.
+    for place in SHOPS:
+        film.PLACE = place
+        time.sleep(14)
+        far = next((n for n in film.dump() if "Nöqtəyə" in (n.get("text") or n.get("content-desc") or "")), None)
+        words = far and (far.get("text") or far.get("content-desc"))
+        print(f"--- {words}", flush=True)
+        near = words and re.search(r"Nöqtəyə (\d+) m", words)
+        if near and int(near.group(1)) < 120:
+            break
+    film.frame("visit-near")
+    arrive = find(any_of(says("Gəldim — ziyarətə başla"), says("Artıq buradayam")), 4, 1560)
+    if arrive:
+        tap(arrive)
+        time.sleep(10)
+    film.frame("visit-arrived")
 
 
 def visit():
