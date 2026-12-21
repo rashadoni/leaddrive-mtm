@@ -122,7 +122,7 @@ export type RouteCommandFlushResult = {
   }>
   error?: string
   retryAfterMs?: number
-  /** The queue stopped at a refused command the agent has to discard first. */
+  /** What is left waits behind a refused command for the same route. */
   blockedByConflict?: boolean
   /** Refused STARTs, taken out of the queue (see startNeverHoldsTheQueue). */
   rejections?: Array<{ operationId: string; failure: ReturnType<typeof errorDetails> }>
@@ -313,6 +313,24 @@ function asAppliedResponse(value: unknown): MobileRouteCommandAppliedResponse | 
   return value as MobileRouteCommandAppliedResponse
 }
 
+function routeOf(item: RouteCommandJournalItem): string | null {
+  return item.command === "CREATE_DRAFT" ? null : item.routeId
+}
+
+/**
+ * An edit carries the route's whole list of stops. Saved again after a refusal,
+ * it replaces the refused one and what that one held; otherwise the agent's own
+ * correction would wait behind his mistake.
+ */
+function withoutSuperseded(items: RouteCommandJournalItem[], next: RouteCommandJournalItem): RouteCommandJournalItem[] {
+  if (next.command !== "UPDATE_DRAFT" && next.command !== "UPDATE_PUBLISHED") return items
+  const sameRoute = (item: RouteCommandJournalItem) => (
+    item.scopeKey === next.scopeKey && item.command !== "START" && routeOf(item) === next.routeId
+  )
+  if (!items.some((item) => sameRoute(item) && item.status === "conflict")) return items
+  return items.filter((item) => !sameRoute(item))
+}
+
 export async function enqueueRouteCommand(input: MobileRouteCommandInput): Promise<RouteCommandJournalItem> {
   const scope = requireOfflineScope()
   const snapshot = clone(input)
@@ -323,9 +341,12 @@ export async function enqueueRouteCommand(input: MobileRouteCommandInput): Promi
     if (getOfflineScope() !== scope) throw new Error("OFFLINE_SCOPE_CHANGED")
     const items = await read()
     const duplicate = items.find((item) => item.scopeKey === scope && requestFingerprint(item) === fingerprint)
-    if (duplicate) return duplicate
+    if (duplicate && duplicate.status === "pending") return duplicate
+    // Refused earlier and saved again as it was: ask the server again. The day
+    // may have changed since, and the old answer would come back for ever.
     const item = journalItemFor(snapshot, scope)
-    await write([...items, item])
+    const others = items.filter((entry) => entry !== duplicate)
+    await write([...withoutSuperseded(others, item), item])
     return item
   })
 }
@@ -436,17 +457,29 @@ async function nextFlushableRouteCommand(now: number): Promise<
   { item: RouteCommandJournalItem } | { item: null; blockedByConflict: boolean }
 > {
   const entries = await allRouteCommandJournalEntries()
+  // A refused command holds only what was queued after it for the same route:
+  // publishing that route without its refused edit would publish a day the
+  // agent did not compose. Another route owes it nothing. It used to hold the
+  // whole queue: at Zeytun (2026-12-21) an edit of a finished route was refused,
+  // and every route the agent saved after it stayed on the phone.
+  const refusedRoutes = new Set<string>()
+  let held = false
   for (const item of entries) {
-    // A terminal receipt conflict is causally prior to every following item.
-    // The planner must compose a fresh command after resolving it; background
-    // sync must never guess that a later update/publish is now safe to send.
-    if (item.status === "conflict") return { item: null, blockedByConflict: true }
+    const routeId = routeOf(item)
+    if (item.status === "conflict") {
+      if (routeId) refusedRoutes.add(routeId)
+      continue
+    }
+    if (routeId && refusedRoutes.has(routeId)) {
+      held = true
+      continue
+    }
     // Preserve one causal queue: a command behind a backed-off write must
     // never leapfrog it and publish/update an unknown preceding mutation.
     if (item.nextAttemptAt > now) return { item: null, blockedByConflict: false }
     return { item }
   }
-  return { item: null, blockedByConflict: false }
+  return { item: null, blockedByConflict: held }
 }
 
 /**
@@ -502,9 +535,10 @@ export async function flushRouteCommandJournal(
       }
       if (isTerminalConflict(error)) {
         const marked = await markRouteCommandConflict(item.operationId, failure)
-        return marked
-          ? { ...result, conflicted: result.conflicted + 1, error: failure.error }
-          : { ...result, deferred: result.deferred + 1, error: "MOBILE_ROUTE_COMMAND_SCOPE_CHANGED" }
+        if (!marked) return { ...result, deferred: result.deferred + 1, error: "MOBILE_ROUTE_COMMAND_SCOPE_CHANGED" }
+        result.conflicted += 1
+        result.error = failure.error
+        continue
       }
       const retryAfterMs = retryAfterMsFromError(error)
       const deferred = await deferRouteCommand(item.operationId, now(), {
@@ -585,7 +619,7 @@ function routeCommandError(input: {
 /**
  * Planner-facing helper. It makes persistence happen before the request and
  * either returns the server result or leaves the exact envelope safely queued.
- * A repeated UI tap reuses an equal pending/conflict envelope rather than
+ * A repeated UI tap reuses an equal pending envelope rather than
  * allocating another route operation ID.
  */
 export async function submitRouteCommand(
@@ -619,8 +653,8 @@ export async function submitRouteCommand(
     code: "MOBILE_ROUTE_COMMAND_QUEUED",
     ...(result.retryAfterMs !== undefined ? { retryAfterMs: result.retryAfterMs } : {}),
   }) as ReturnType<typeof routeCommandError> & { blockedByConflict?: true }
-  // Saved, but not waiting for the internet: a refused command ahead of it
-  // has to be discarded first, and only the agent can say so.
+  // Saved, but not waiting for the internet: a refused command for the same
+  // route has to be discarded first, and only the agent can say so.
   if (result.blockedByConflict) queued.blockedByConflict = true
   throw queued
 }

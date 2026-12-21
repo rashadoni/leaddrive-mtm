@@ -22,6 +22,12 @@ const createDraft = {
   },
 }
 
+const editFinished = {
+  command: "UPDATE_PUBLISHED" as const,
+  routeId: "route-1",
+  payload: { expectedVersion: 3, points: [{ customerId: "customer-1" }, { customerId: "customer-2" }] },
+}
+
 const startRoute = {
   command: "START" as const,
   routeId: "route-1",
@@ -126,8 +132,8 @@ describe("durable Route Field route-command journal", () => {
     expect(await allRouteCommandJournalEntries()).toEqual([])
   })
 
-  it("pins a terminal route conflict locally and never lets a later command leapfrog it", async () => {
-    const first = await enqueueRouteCommand(createDraft)
+  it("pins a refused edit and holds what was queued after it for the same route", async () => {
+    const first = await enqueueRouteCommand(editFinished)
     const second = await enqueueRouteCommand({
       command: "PUBLISH",
       routeId: "route-1",
@@ -202,6 +208,62 @@ describe("durable Route Field route-command journal", () => {
     expect(await allRouteCommandJournalEntries()).toEqual([])
   })
 
+  it("sends the other routes past a refused one (Zeytun, 2026-12-21)", async () => {
+    // An edit of a finished route was refused, and three routes saved after it
+    // stayed on the phone. A phone that already holds such a refusal sends them.
+    const refused = await enqueueRouteCommand(editFinished)
+    const refuse = async (request: { command: string }) => {
+      if (request.command === "UPDATE_PUBLISHED") {
+        throw Object.assign(new Error("Finished routes cannot be changed"), { code: "ROUTE_TRANSITION_INVALID", status: 409 })
+      }
+      return appliedResponse("route-2")
+    }
+    const waiting = await enqueueRouteCommand(createDraft)
+    // In one pass: refused, and the next one sent all the same.
+    await expect(flushRouteCommandJournal(refuse)).resolves.toMatchObject({ sent: 1, conflicted: 1 })
+    expect((await allRouteCommandJournalEntries()).map((item) => item.operationId)).toEqual([refused.operationId])
+
+    // And later, past the refusal already parked.
+    const saved = await submitRouteCommand({ ...createDraft, payload: { ...createDraft.payload, date: "2026-09-02" } }, refuse)
+    expect(saved.data.id).toBe("route-2")
+    expect(await conflictRouteCommands()).toEqual([expect.objectContaining({ operationId: refused.operationId })])
+    expect(waiting.operationId).not.toBe(refused.operationId)
+  })
+
+  it("asks the server again when a refused route is saved once more as it was", async () => {
+    const refused = await enqueueRouteCommand(createDraft)
+    await flushRouteCommandJournal(async () => {
+      throw Object.assign(new Error("not a working day"), { code: "MTM_ROUTE_NON_WORKING_DAY", status: 409 })
+    })
+    const asked: string[] = []
+    await submitRouteCommand(createDraft, async (request) => {
+      asked.push(request.operationId)
+      return appliedResponse()
+    })
+    expect(asked).toHaveLength(1)
+    // The server keeps its refusal under the old id.
+    expect(asked[0]).not.toBe(refused.operationId)
+    expect(await allRouteCommandJournalEntries()).toEqual([])
+  })
+
+  it("lets the agent's own correction replace the refused edit of that route and what it held", async () => {
+    await enqueueRouteCommand(editFinished)
+    await flushRouteCommandJournal(async () => {
+      throw Object.assign(new Error("version conflict"), { code: "ROUTE_VERSION_CONFLICT", status: 409 })
+    })
+    await enqueueRouteCommand({ command: "PUBLISH", routeId: "route-1", payload: { expectedVersion: 3 } })
+    const other = await enqueueRouteCommand({ command: "PUBLISH", routeId: "route-7", payload: { expectedVersion: 1 } })
+
+    const attempted: Array<[string, unknown]> = []
+    await submitRouteCommand({ ...editFinished, payload: { ...editFinished.payload, expectedVersion: 5 } }, async (request) => {
+      attempted.push([request.command, "routeId" in request ? request.routeId : null])
+      return appliedResponse("route-1", 6)
+    })
+    expect(attempted).toEqual([["PUBLISH", "route-7"], ["UPDATE_PUBLISHED", "route-1"]])
+    expect(other.command).toBe("PUBLISH")
+    expect(await allRouteCommandJournalEntries()).toEqual([])
+  })
+
   it("says the save is held by a refused command, not by the internet", async () => {
     const parked = await enqueueRouteCommand({ command: "PUBLISH", routeId: "route-9", payload: { expectedVersion: 1 } })
     await flushRouteCommandJournal(async () => {
@@ -210,7 +272,7 @@ describe("durable Route Field route-command journal", () => {
     expect(await conflictRouteCommands()).toEqual([expect.objectContaining({ operationId: parked.operationId })])
 
     const send = jest.fn(async () => appliedResponse())
-    await expect(submitRouteCommand(createDraft, send)).rejects.toMatchObject({
+    await expect(submitRouteCommand({ command: "PUBLISH", routeId: "route-9", payload: { expectedVersion: 2 } }, send)).rejects.toMatchObject({
       code: "MOBILE_ROUTE_COMMAND_QUEUED",
       blockedByConflict: true,
     })
