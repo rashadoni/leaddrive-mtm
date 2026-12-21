@@ -1,13 +1,14 @@
 jest.mock("../../src/services/attendance-session-guard", () => ({ guardOfficeAttendance: jest.fn() }))
 jest.mock("../../src/services/api", () => ({ api: {
   getKabinetPanel: jest.fn(), openKabinetSigning: jest.fn(), openKabinetCopy: jest.fn(), decideKabinetApproval: jest.fn(), getKabinetMyData: jest.fn(),
+  getKabinetAnnouncements: jest.fn(), setKabinetBirthdayHidden: jest.fn(),
 } }))
 import az from "../../src/i18n/locales/az.json"
 import en from "../../src/i18n/locales/en.json"
 import ru from "../../src/i18n/locales/ru.json"
 import { api } from "../../src/services/api"
 import {
-  decideKabinetApproval, dialNumber, kabinetWall, openKabinetSigning, readKabinetMyData, readKabinetPanel, type KabinetPanel,
+  decideKabinetApproval, dialNumber, kabinetWall, openKabinetSigning, readKabinetMyData, readKabinetNews, readKabinetPanel, setKabinetBirthdayHidden, type KabinetPanel,
 } from "../../src/services/kabinet"
 
 // «Kabinetim» in Time (owner, 2026-12-21): the kabinet's own panel, from the same server stores. Names are made up.
@@ -17,9 +18,16 @@ const panel = (patch: Partial<KabinetPanel> = {}): KabinetPanel => ({
   today: { date: "2027-01-11", status: "STARTED", startedAt: "2027-01-11T05:02:00.000Z", completedAt: null, workedSeconds: 7200 },
   leave: { state: "READY", remainingDays: 14, entitledDays: 21, usedDays: 7, plannedDays: 0, workYear: { from: "2026-03-03", to: "2027-03-02" }, eligibleFrom: null },
   documents: { turn: 1, signed: 3, first: { id: "cdocfixture000000000000001", title: "Məzuniyyət əmri № 47-M" } },
-  requests: { pending: 1 }, file: { percent: 80, missing: 2 }, month: { workedDays: 7, lateCount: 1 }, colleagues: 12, lead: null,
+  requests: { pending: 1 }, file: { percent: 80, missing: 2 }, month: { workedDays: 7, lateCount: 1 }, colleagues: 12, lead: null, news: null,
   ...patch,
 })
+const holiday = { id: "a1", title: "Yeni il tətili", body: "Ofis bağlıdır.", pinned: true, department: null, showUntil: null, publishedAt: "2026-12-20T09:00:00.000Z", author: "Kadrlar" }
+const birthdays = () => [
+  { agentId: "p1", name: "Leyla Demo", position: null, department: "Satış", date: "2027-01-11", inDays: 0, me: false },
+  { agentId: "p2", name: "Orxan Demo", position: "Sürücü", department: null, date: "2027-01-12", inDays: 1, me: false },
+  { agentId: "p3", name: "Aylin Demo", position: null, department: null, date: "2027-01-15", inDays: 4, me: true },
+  { agentId: "p4", name: "Vüsal Demo", position: null, department: null, date: "2027-01-20", inDays: 9, me: false },
+]
 const tileIds = (blocks: ReturnType<typeof kabinetWall>) => blocks.map(block => `${block.id}: ${block.tiles.map(tile => tile.id).join(",")}`)
 
 it("draws the kabinet's blocks for an employee, with the day and the document waiting first", () => {
@@ -56,8 +64,10 @@ it("says each state of the day, and nothing to sign is not a hot tile", () => {
 it("names every key the wall says in all three languages", () => {
   const keys = new Set<string>()
   const lead = panel({ lead: { pending: 0, arrived: 0, expected: 0 }, leave: null, file: null, month: null })
+  const withNews = panel({ news: { announcements: [holiday, { ...holiday, id: "a2", pinned: false }], total: 2, birthdaysShown: true, birthdays: birthdays() } })
+  const newsOff = panel({ news: { announcements: [holiday], total: 1, birthdaysShown: false, birthdays: [] } })
   for (const status of ["NONE", "STARTED", "PAUSED", "COMPLETED"] as const)
-    for (const each of [panel({ today: { ...panel().today, status } }), lead])
+    for (const each of [panel({ today: { ...panel().today, status } }), lead, withNews, newsOff])
       for (const block of kabinetWall(each, { requestsAllowed: true })) {
         keys.add(block.title.key)
         for (const tile of block.tiles) for (const words of [tile.title, tile.desc, tile.action]) if (words) keys.add(words.key)
@@ -118,3 +128,34 @@ it("dials the first number of a work phone as HR wrote it", () => {
   expect(dialNumber("daxili 105")).toBeNull()
   expect(dialNumber(null)).toBeNull()
 })
+
+it("draws «Elanlar və ad günləri» last, only when there is something to say, three birthdays at most", () => {
+  expect(tileIds(kabinetWall(panel({ news: { announcements: [], total: 0, birthdaysShown: true, birthdays: [] } }), { requestsAllowed: true })).at(-1)).toBe("papers: sign,docs,me,colleagues")
+  const blocks = kabinetWall(panel({ news: { announcements: [holiday], total: 3, birthdaysShown: true, birthdays: birthdays() } }), { requestsAllowed: true })
+  expect(tileIds(blocks).at(-1)).toBe("news: news-a1,birthday-p1,birthday-p2,birthday-p3")
+  const news = blocks.at(-1)!
+  expect(news.title.key).toBe("kabinet.news.title")
+  expect(news.tiles[0]).toMatchObject({ icon: "pin-outline", title: { values: { text: "Yeni il tətili" } }, desc: { key: "kabinet.news.pinned" }, go: { section: "news" } })
+  expect(news.tiles[1]).toMatchObject({ hot: true, desc: { key: "kabinet.news.birthdayToday" } })
+  expect(news.tiles[2]).toMatchObject({ desc: { key: "kabinet.news.birthdayTomorrow" } })
+  expect(news.tiles[3]).toMatchObject({ title: { key: "kabinet.news.you", values: { name: "Aylin Demo" } }, desc: { key: "kabinet.news.birthdayOn", values: { date: "2027-01-15" } } })
+  // Birthdays turned off by the company: the announcements alone, under their own title.
+  const off = kabinetWall(panel({ news: { announcements: [holiday], total: 1, birthdaysShown: false, birthdays: birthdays() } }), { requestsAllowed: true }).at(-1)!
+  expect(off.title.key).toBe("kabinet.news.titleNoBirthdays")
+  expect(off.tiles.map(tile => tile.id)).toEqual(["news-a1"])
+})
+
+it("reads the announcements and the person's own birthday switch, and keeps only what it draws", async () => {
+  ;(api.getKabinetAnnouncements as jest.Mock).mockResolvedValue({ success: true, data: { today: "2027-01-11", total: 1, birthdaysShown: true, myBirthday: { known: true, hidden: false },
+    announcements: [{ ...holiday, department: { id: "d1", name: "Satış" }, updatedAt: "x", notified: true }, { id: 7 }], birthdays: [...birthdays(), { name: "no id" }] } })
+  const news = await readKabinetNews("org:me")
+  expect(news.announcements).toEqual([{ ...holiday, department: "Satış" }])
+  expect(news.birthdays).toHaveLength(4)
+  expect(news.myBirthday).toEqual({ known: true, hidden: false })
+  ;(api.setKabinetBirthdayHidden as jest.Mock).mockResolvedValue({ success: true, data: { hidden: true } })
+  await expect(setKabinetBirthdayHidden("org:me", true)).resolves.toEqual({ hidden: true })
+  expect(api.setKabinetBirthdayHidden).toHaveBeenCalledWith(true, expect.any(Function))
+  ;(api.getKabinetAnnouncements as jest.Mock).mockResolvedValue({ success: true, data: { announcements: "x" } })
+  await expect(readKabinetNews("org:me")).rejects.toThrow("KABINET_NEWS_INVALID")
+})
+

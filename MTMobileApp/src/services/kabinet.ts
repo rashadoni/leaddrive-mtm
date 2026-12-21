@@ -31,7 +31,13 @@ export type KabinetPanel = {
   month: { workedDays: number; lateCount: number } | null
   colleagues: number
   lead: { pending: number | null; arrived: number | null; expected: number | null } | null
+  /** «Elanlar və ad günləri»: the first announcements for the person and the coming birthdays; null when it did not read. */
+  news: { announcements: KabinetAnnouncement[]; total: number; birthdaysShown: boolean; birthdays: KabinetBirthday[] } | null
 }
+export type KabinetAnnouncement = { id: string; title: string; body: string; pinned: boolean; department: string | null; showUntil: string | null; publishedAt: string; author: string | null }
+/** A colleague's birthday: the day it falls on this year or next and how far — never the year of birth. */
+export type KabinetBirthday = { agentId: string; name: string; position: string | null; department: string | null; date: string; inDays: number; me: boolean }
+export type KabinetNews = { announcements: KabinetAnnouncement[]; total: number; birthdaysShown: boolean; birthdays: KabinetBirthday[]; myBirthday: { known: boolean; hidden: boolean } }
 export type KabinetDocumentState = "turn" | "after_company" | "signed" | "declined" | "closed"
 export type KabinetDocument = { id: string; title: string; sentAt: string | null; state: KabinetDocumentState; signedAt: string | null; expiresAt: string | null }
 export type KabinetDocuments = { toSign: KabinetDocument[]; documents: KabinetDocument[] }
@@ -136,6 +142,25 @@ function leaveOf(value: unknown): KabinetLeave | null {
   return { state: value.state, remainingDays: maybeCount(value.remainingDays), entitledDays: maybeCount(value.entitledDays), usedDays: maybeCount(value.usedDays),
     plannedDays: maybeCount(value.plannedDays), workYear: year, eligibleFrom: day(value.eligibleFrom) }
 }
+function announcementOf(value: unknown): KabinetAnnouncement | null {
+  if (!record(value) || typeof value.id !== "string" || typeof value.title !== "string" || typeof value.publishedAt !== "string") return null
+  return { id: value.id, title: value.title, body: typeof value.body === "string" ? value.body : "", pinned: value.pinned === true,
+    department: record(value.department) && typeof value.department.name === "string" ? value.department.name : null,
+    showUntil: day(value.showUntil), publishedAt: value.publishedAt, author: text(value.author) }
+}
+function birthdayOf(value: unknown): KabinetBirthday | null {
+  if (!record(value) || typeof value.agentId !== "string" || typeof value.name !== "string" || !day(value.date)) return null
+  return { agentId: value.agentId, name: value.name, position: text(value.position), department: text(value.department), date: value.date as string,
+    inDays: count(value.inDays), me: value.me === true }
+}
+function newsOf(value: unknown): KabinetPanel["news"] {
+  if (!record(value) || !Array.isArray(value.announcements) || !Array.isArray(value.birthdays)) return null
+  return {
+    announcements: value.announcements.map(announcementOf).filter((one): one is KabinetAnnouncement => one !== null),
+    total: count(value.total), birthdaysShown: value.birthdaysShown !== false,
+    birthdays: value.birthdays.map(birthdayOf).filter((one): one is KabinetBirthday => one !== null),
+  }
+}
 function panelOf(data: Record<string, unknown>): KabinetPanel {
   const person = data.person, today = data.today, documents = data.documents
   if (!record(person) || typeof person.name !== "string" || !record(today) || !day(today.date) || !DAY_STATUSES.includes(today.status as KabinetDayStatus)
@@ -153,7 +178,7 @@ function panelOf(data: Record<string, unknown>): KabinetPanel {
     leave: leaveOf(data.leave),
     documents: { turn: count(documents.turn), signed: count(documents.signed), first },
     requests: { pending: record(data.requests) ? count(data.requests.pending) : 0 },
-    file, month, colleagues: count(data.colleagues), lead,
+    file, month, colleagues: count(data.colleagues), lead, news: newsOf(data.news),
   }
 }
 
@@ -292,14 +317,28 @@ export async function decideKabinetApproval(scope: string, id: string, input: Ka
   return { status: String(data.status ?? ""), passedToHr: data.passedToHr === true }
 }
 
+/** «Bütün elanlar»: every announcement for the person today, the coming birthdays and their own switch. */
+export async function readKabinetNews(scope: string): Promise<KabinetNews> {
+  const data = await read(scope, "NEWS", guard => api.getKabinetAnnouncements(guard))
+  const news = newsOf(data)
+  if (!news) throw invalid("NEWS")
+  const mine = record(data.myBirthday) ? data.myBirthday : {}
+  return { ...news, myBirthday: { known: mine.known === true, hidden: mine.hidden === true } }
+}
+
+export async function setKabinetBirthdayHidden(scope: string, hidden: boolean): Promise<{ hidden: boolean }> {
+  const data = await read(scope, "BIRTHDAY", guard => api.setKabinetBirthdayHidden(hidden, guard))
+  return { hidden: data.hidden === true }
+}
+
 // ── The wall ────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Where a tile leads: a tab of Time, or one of the kabinet's sections. */
-export type KabinetSection = "sign" | "docs" | "me" | "tabel" | "leave" | "colleagues" | "approvals" | "team"
+export type KabinetSection = "sign" | "docs" | "me" | "tabel" | "leave" | "colleagues" | "approvals" | "team" | "news"
 export type KabinetTarget = { tab: "OwnWorkday" | "OwnRequests" } | { section: KabinetSection }
 export type KabinetWords = { key: string; values?: Record<string, string | number> }
 export type KabinetTile = { id: string; icon: string; title: KabinetWords; desc: KabinetWords; hot?: boolean; action?: KabinetWords; go: KabinetTarget }
-export type KabinetBlock = { id: "today" | "work" | "papers" | "lead"; title: KabinetWords; tiles: KabinetTile[] }
+export type KabinetBlock = { id: "today" | "work" | "papers" | "lead" | "news"; title: KabinetWords; tiles: KabinetTile[] }
 
 /** «09:02» of a moment, on the company's clock. */
 export const hhmm = (iso: string | null, timezone: string) => {
@@ -364,11 +403,23 @@ export function kabinetWall(panel: KabinetPanel, options: { requestsAllowed: boo
       desc: lead.expected ? { key: "kabinet.team.arrived", values: { arrived: lead.arrived, expected: lead.expected } } : { key: "kabinet.tiles.teamDesc" },
       go: { section: "team" as const } }] : []),
   ]
+  // «Elanlar və ad günləri»: the first announcements, then the nearest birthdays; drawn only when there is something to say.
+  const news = panel.news
+  const newsTiles: KabinetTile[] = !news ? [] : [
+    ...news.announcements.map((one): KabinetTile => ({ id: `news-${one.id}`, icon: one.pinned ? "pin-outline" : "megaphone-outline",
+      title: { key: "kabinet.app.plain", values: { text: one.title } },
+      desc: one.pinned ? { key: "kabinet.news.pinned" } : { key: "kabinet.app.plain", values: { text: one.author ?? "" } }, go: { section: "news" } })),
+    ...(news.birthdaysShown ? news.birthdays.slice(0, 3).map((person): KabinetTile => ({ id: `birthday-${person.agentId}`, icon: "gift-outline", hot: person.inDays === 0,
+      title: person.me ? { key: "kabinet.news.you", values: { name: person.name } } : { key: "kabinet.app.plain", values: { text: person.name } },
+      desc: person.inDays === 0 ? { key: "kabinet.news.birthdayToday" } : person.inDays === 1 ? { key: "kabinet.news.birthdayTomorrow" }
+        : { key: "kabinet.news.birthdayOn", values: { date: person.date } }, go: { section: "news" } })) : []),
+  ]
   return [
     { id: "today", title: { key: "kabinet.today.title" }, tiles: [dayTile, signTile] },
     { id: "work", title: { key: "kabinet.blocks.work" }, tiles: work },
     { id: "papers", title: { key: "kabinet.blocks.papers" }, tiles: papers },
     ...(leadTiles.length ? [{ id: "lead" as const, title: { key: "kabinet.blocks.lead" }, tiles: leadTiles }] : []),
+    ...(newsTiles.length ? [{ id: "news" as const, title: { key: news?.birthdaysShown ? "kabinet.news.title" : "kabinet.news.titleNoBirthdays" }, tiles: newsTiles }] : []),
   ]
 }
 

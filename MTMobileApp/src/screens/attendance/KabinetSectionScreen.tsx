@@ -10,7 +10,7 @@ import { useBootstrapStore } from "../../store/bootstrap"
 import { officeAttendanceScope } from "../../services/attendance-session-guard"
 import {
   decideKabinetApproval, dialNumber, hhmm, openKabinetCopy, openKabinetSigning, readKabinetApprovals, readKabinetColleagues, readKabinetDocuments,
-  readKabinetMonth, readKabinetMyData, readKabinetPanel, readKabinetTeamLeave, readKabinetTeamToday,
+  readKabinetMonth, readKabinetMyData, readKabinetNews, readKabinetPanel, readKabinetTeamLeave, readKabinetTeamToday, setKabinetBirthdayHidden,
   type KabinetApproval, type KabinetSection,
 } from "../../services/kabinet"
 import { formatLocalizedDate } from "../../lib/format-localized-date"
@@ -22,7 +22,7 @@ import { useKabinetWords } from "./KabinetScreen"
 type Words = ReturnType<typeof useKabinetWords>
 const TITLES: Record<KabinetSection, string> = {
   sign: "kabinet.tiles.sign", docs: "kabinet.tiles.docs", me: "kabinet.tiles.me", tabel: "kabinet.tiles.tabel", leave: "kabinet.tiles.leave",
-  colleagues: "kabinet.tiles.colleagues", approvals: "kabinet.tiles.approvals", team: "kabinet.tiles.team",
+  colleagues: "kabinet.tiles.colleagues", approvals: "kabinet.tiles.approvals", team: "kabinet.tiles.team", news: "kabinet.news.allTitle",
 }
 
 /** The server's refusal, by its code, in the person's words; anything else is «Alınmadı». */
@@ -384,6 +384,50 @@ function TeamBody({ words }: { words: Words }) {
   </View>}</Waiting>
 }
 
+// ── Elanlar və ad günləri ───────────────────────────────────────────────────────────────────────────────────
+
+function NewsBody({ words }: { words: Words }) {
+  const state = useSection(readKabinetNews)
+  useEffect(() => { void state.load() }, [state.load])
+  const [busy, setBusy] = useState(false), [problem, setProblem] = useState<string | null>(null)
+  const { t, day } = words
+  const toggle = async (hidden: boolean) => {
+    if (busy) return
+    setBusy(true); setProblem(null)
+    try { await setKabinetBirthdayHidden(officeAttendanceScope(), hidden); await state.load(true) } catch (error) { setProblem(refusalText(words, error)) } finally { setBusy(false) }
+  }
+  return <Waiting state={state} words={words}>{news => <View testID="kabinet-news" style={styles.gap}>
+    <Text style={timeStyles.caption}>{t("kabinet.news.about")}</Text>
+    {news.announcements.length === 0 ? <TimeEmpty title={t("kabinet.news.noAnnouncements")} icon="megaphone-outline" />
+      : news.announcements.map(one => <View key={one.id} testID={`kabinet-announcement-${one.id}`} style={[styles.card, one.pinned && styles.hot]}>
+        <View style={styles.titleRow}>{one.pinned && <Icon name="pin" size={16} color={timeColor.amber} />}<Text style={[styles.name, styles.copy]}>{one.title}</Text></View>
+        <Text style={timeStyles.caption}>{[one.pinned ? t("kabinet.news.pinned") : day(one.publishedAt.slice(0, 10)), one.department, one.author,
+          one.showUntil ? t("kabinet.news.until", { date: day(one.showUntil) }) : null].filter(Boolean).join(" · ")}</Text>
+        {one.body ? <Text style={styles.factValue}>{one.body}</Text> : null}
+      </View>)}
+    {news.birthdaysShown && <View style={styles.gap}>
+      <Text accessibilityRole="header" style={styles.section}>{t("kabinet.news.birthdays")}</Text>
+      {news.birthdays.length === 0 ? <Text style={timeStyles.caption}>{t("kabinet.news.noBirthdays")}</Text>
+        : news.birthdays.map(person => <View key={person.agentId} testID={`kabinet-birthday-${person.agentId}`} style={styles.row}>
+          <Icon name="gift-outline" size={22} color={person.inDays === 0 ? timeColor.amber : timeColor.accent} />
+          <View style={styles.copy}>
+            <Text style={styles.name}>{person.me ? t("kabinet.news.you", { name: person.name }) : person.name}</Text>
+            {(person.position || person.department) && <Text style={timeStyles.caption}>{[person.position, person.department].filter(Boolean).join(" · ")}</Text>}
+          </View>
+          <Text style={person.inDays === 0 ? styles.warn : styles.strong}>{person.inDays === 0 ? t("kabinet.news.birthdayToday")
+            : person.inDays === 1 ? t("kabinet.news.birthdayTomorrow") : day(person.date)}</Text>
+        </View>)}
+      {news.myBirthday.known && <View testID="kabinet-own-birthday" style={styles.card}>
+        <Text style={timeStyles.caption}>{news.myBirthday.hidden ? t("kabinet.news.ownHidden") : t("kabinet.news.ownShown")}</Text>
+        <Pressable testID="kabinet-own-birthday-toggle" accessibilityRole="button" disabled={busy} onPress={() => void toggle(!news.myBirthday.hidden)} style={timeStyles.action}>
+          <Text style={timeStyles.actionText}>{news.myBirthday.hidden ? t("kabinet.news.showMine") : t("kabinet.news.hideMine")}</Text>
+        </Pressable>
+      </View>}
+    </View>}
+    {problem && <Text accessibilityRole="alert" style={styles.error}>{problem}</Text>}
+  </View>}</Waiting>
+}
+
 /** One section of «Kabinetim», opened from its tile on Time's first screen. */
 export default function KabinetSectionScreen({ route }: { route: { params?: { section?: KabinetSection } } }) {
   const words = useKabinetWords(), top = useHeaderTop()
@@ -404,7 +448,8 @@ export default function KabinetSectionScreen({ route }: { route: { params?: { se
             : section === "leave" ? <LeaveBody words={words} />
               : section === "colleagues" ? <ColleaguesBody words={words} />
                 : section === "approvals" ? <ApprovalsBody words={words} />
-                  : <TeamBody words={words} />}
+                  : section === "news" ? <NewsBody words={words} />
+                    : <TeamBody words={words} />}
     </ScrollView>
   </View>
 }
@@ -435,4 +480,5 @@ const styles = themed(() => StyleSheet.create({
   dangerText: { color: timeColor.danger },
   monthRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   monthTitle: { flex: 1, textAlign: "center" },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
 }))

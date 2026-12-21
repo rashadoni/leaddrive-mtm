@@ -11,6 +11,8 @@ describe("Time notification taps", () => {
     expect(timeRouteForPushTarget("AttendanceRequests")).toBe("OwnRequests")
     expect(timeRouteForPushTarget("Approvals")).toBe("Approvals")
     expect(timeRouteForPushTarget("Orders")).toBe("AgentOrders")
+    // HR's new announcement opens «Kabinet», where the block shows it.
+    expect(timeRouteForPushTarget("OwnKabinet")).toBe("OwnKabinet")
     for (const target of ["Messages", "Route", "Tasks", "toString", "__proto__", "", null, undefined, 7])
       expect(timeRouteForPushTarget(target)).toBeNull()
   })

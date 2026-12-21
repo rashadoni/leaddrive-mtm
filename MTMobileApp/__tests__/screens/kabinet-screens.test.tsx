@@ -22,7 +22,7 @@ jest.mock("../../src/services/attendance-requests", () => ({ attendanceAccessDen
 jest.mock("../../src/services/api", () => ({ api: {
   getKabinetPanel: jest.fn(), getKabinetDocuments: jest.fn(), openKabinetSigning: jest.fn(), openKabinetCopy: jest.fn(), getKabinetMyData: jest.fn(),
   getKabinetMonth: jest.fn(), getKabinetColleagues: jest.fn(), getKabinetTeamLeave: jest.fn(), getKabinetTeamToday: jest.fn(),
-  getKabinetApprovals: jest.fn(), decideKabinetApproval: jest.fn(),
+  getKabinetApprovals: jest.fn(), decideKabinetApproval: jest.fn(), getKabinetAnnouncements: jest.fn(), setKabinetBirthdayHidden: jest.fn(),
 } }))
 jest.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: mockNavigate, goBack: mockGoBack }) }))
 jest.mock("../../src/hooks/useTabBarHeight", () => ({ useHeaderTop: () => 12, useTabBarPadding: () => 24 }))
@@ -204,3 +204,28 @@ it("shows the month as the timesheet counts it and moves between the months the 
   expect(api.getKabinetMonth).toHaveBeenLastCalledWith("2026-12", expect.any(Function))
   expect(node(tree, "kabinet-tabel-month").props.children).toBe("dekabr 2026")
 })
+
+it("shows «Elanlar və ad günləri» on the wall and every announcement with its text; hides one's own birthday", async () => {
+  const announcement = { id: "ann-1", title: "Yeni il tətili", body: "Ofis bağlıdır.", pinned: true, department: null, showUntil: null, publishedAt: "2026-12-20T09:00:00.000Z", author: "Kadrlar", updatedAt: "x", notified: true }
+  const birthday = { agentId: "p1", name: "Leyla Demo", position: null, department: "Satış", date: "2027-01-14", inDays: 3, me: false }
+  ;(api.getKabinetPanel as jest.Mock).mockResolvedValue({ success: true, data: { ...panel, news: { announcements: [announcement], total: 1, birthdaysShown: true, birthdays: [birthday] } } })
+  const wall = await render(<KabinetScreen />)
+  expect(node(wall, "kabinet-block-news")).toBeTruthy()
+  expect(texts(wall)).toContain("Elanlar və ad günləri")
+  expect(texts(wall)).toContain("Yeni il tətili")
+  expect(texts(wall)).toContain("Ad günü · 14 yanvar")
+  await press(wall, "kabinet-tile-birthday-p1")
+  expect(mockNavigate).toHaveBeenCalledWith("KabinetSection", { section: "news" })
+
+  ;(api.getKabinetAnnouncements as jest.Mock).mockResolvedValue({ success: true, data: { today: "2027-01-11", announcements: [announcement], total: 1, birthdaysShown: true, birthdays: [birthday], myBirthday: { known: true, hidden: false } } })
+  ;(api.setKabinetBirthdayHidden as jest.Mock).mockResolvedValue({ success: true, data: { hidden: true } })
+  const tree = await section("news")
+  expect(texts(tree)).toContain("Ofis bağlıdır.")
+  expect(texts(tree)).toContain("Leyla Demo")
+  expect(texts(tree)).toContain("həmkarlara görünür")
+  ;(api.getKabinetAnnouncements as jest.Mock).mockResolvedValue({ success: true, data: { today: "2027-01-11", announcements: [announcement], total: 1, birthdaysShown: true, birthdays: [birthday], myBirthday: { known: true, hidden: true } } })
+  await press(tree, "kabinet-own-birthday-toggle")
+  expect(api.setKabinetBirthdayHidden).toHaveBeenCalledWith(true, expect.any(Function))
+  expect(texts(tree)).toContain("gizlədilib")
+})
+
