@@ -10,5 +10,6 @@ export const ATTENDANCE_APP = {
 /** Reuse the server's existing personnel grant; never promote a field agent. */
 export function attendanceTabs(data: BootstrapData | null, agent: AttendancePrincipal): string[] {
   if (!hasOfficeAttendanceAccess(data, agent)) return []
-  return ["OwnWorkday", ...(data?.policies.agentPermissions?.attendanceRequests === true ? ["OwnRequests"] : []), "OwnExplanations", "OwnInbox", "OwnProfile"]
+  // «Kabinetim» first: the approved mockup's «Ana ekran» (owner, 2026-12-21). The day is one tap away on its tile.
+  return ["OwnKabinet", "OwnWorkday", ...(data?.policies.agentPermissions?.attendanceRequests === true ? ["OwnRequests"] : []), "OwnExplanations", "OwnInbox", "OwnProfile"]
 }

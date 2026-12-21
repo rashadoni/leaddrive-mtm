@@ -23,6 +23,8 @@ jest.mock("../../src/screens/attendance/AttendanceWorkdayScreen", () => () => nu
 jest.mock("../../src/screens/attendance/AttendanceRequestsScreen", () => () => null)
 jest.mock("../../src/screens/attendance/AttendanceExplanationsScreen", () => () => null)
 jest.mock("../../src/screens/attendance/AttendanceInboxScreen", () => () => null)
+jest.mock("../../src/screens/attendance/KabinetScreen", () => () => null)
+jest.mock("../../src/screens/attendance/KabinetSectionScreen", () => () => null)
 
 import AttendanceNavigator from "../../src/attendance/AttendanceNavigator"
 import { useAuthStore } from "../../src/store/auth"

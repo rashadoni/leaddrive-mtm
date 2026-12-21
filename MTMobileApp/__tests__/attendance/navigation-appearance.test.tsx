@@ -18,7 +18,8 @@ jest.mock("@react-navigation/bottom-tabs", () => {
   const mockReact = require("react")
   return { createBottomTabNavigator: () => ({
   Navigator: ({ children, screenOptions }: { children: React.ReactNode; screenOptions: unknown }) =>
-    mockReact.createElement("TabBar", { testID: "tab-bar", screenOptions }, mockReact.Children.toArray(children)[1]),
+    // The requests tab: third since «Kabinetim» became the first (2026-12-21), after «Gün».
+    mockReact.createElement("TabBar", { testID: "tab-bar", screenOptions }, mockReact.Children.toArray(children)[2]),
   Screen: ({ component: Component }: { component: React.ComponentType }) => <Component />,
 }) }
 })
@@ -41,6 +42,8 @@ jest.mock("../../src/screens/attendance/AttendanceRequestsScreen", () => {
 })
 jest.mock("../../src/screens/attendance/AttendanceExplanationsScreen", () => () => null)
 jest.mock("../../src/screens/attendance/AttendanceInboxScreen", () => () => null)
+jest.mock("../../src/screens/attendance/KabinetScreen", () => () => null)
+jest.mock("../../src/screens/attendance/KabinetSectionScreen", () => () => null)
 
 import AttendanceNavigator from "../../src/attendance/AttendanceNavigator"
 import { useAuthStore } from "../../src/store/auth"

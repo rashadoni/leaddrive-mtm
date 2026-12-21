@@ -7,3 +7,11 @@ export type OwnAttendanceParamList = {
   OwnInbox: undefined
   OwnProfile: undefined
 }
+
+/** «Kabinetim» in Time (owner, 2026-12-21): its tiles open Time's own tabs or one of its sections. */
+export type KabinetParamList = {
+  OwnWorkday: undefined
+  OwnRequests: OwnAttendanceParamList["OwnRequests"]
+  KabinetSection: { section: import('../services/kabinet').KabinetSection }
+  Main: { screen: "OwnRequests" | "OwnWorkday" } | undefined
+}
