@@ -1936,7 +1936,8 @@ export default function PlanningWorkspaceCore({
                   <Text style={styles.fieldLabel}>{selfPlanning ? selfCopy.chooseTargets : t("managerShell.planChooseTargetType")}</Text>
                   {selfPlanning ? null : <Text style={styles.fieldHelp}>{t("managerShell.planChooseTargetTypeHelp")}</Text>}
                 </View>
-                {singleDay ? (selfPlanning ? <HowToButton film="plan" /> : null) : (
+                {selfPlanning && singleDay ? <HowToButton film="plan" /> : null}
+                {singleDay ? null : (
                   <View style={styles.activeDayPill}>
                     <Icon name="calendar-outline" size={16} color={fieldTheme.color.primaryStrong} />
                     <Text style={styles.activeDayPillText}>{formatPlanDate(activeDate, i18n.language, true)}</Text>
