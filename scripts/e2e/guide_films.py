@@ -26,6 +26,7 @@ from emulator_signin import by_id, record, shell, tap
 
 CLINIC = (49.8676, 40.4097)
 NO_PIN = (49.8462, 40.3781)
+PLAN_DAY = os.environ.get("E2E_PLAN_DAY") or "24 dekabr"
 STEPS = []
 now = ""
 
@@ -257,7 +258,9 @@ def plan():
     press("doctors", says("Həkimlər", 250, 420))
     press("first", says("Tural"), scroll=7, floor=1190)
     press("second", says("Aysel"), scroll=7, floor=1190)
-    press("tomorrow", the("mtm-mobile-self-plan-day-tomorrow"))
+    # A published route cannot be taken back, so every take plans another day: E2E_PLAN_DAY.
+    press("other-day", the("mtm-mobile-self-plan-day-other"))
+    press("date", lambda seen: next((n for n in seen if f", {PLAN_DAY} " in f", {n.get('content-desc', '')} "), None))
     look("chosen", wait=4)
     press("save", says("Marşrutu yadda saxla"), scroll=6, floor=1590)
     look("saved", any_of(says("Marşrut yadda saxlanıldı"), says("Marşrut menecerə göndərildi")), 60)

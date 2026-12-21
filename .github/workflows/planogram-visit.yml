@@ -19,6 +19,10 @@ on:
         description: guide_films only - which guides, comma separated (day, visit, pin, moved, doctor, plan, tasks, end); empty films all.
         type: string
         required: false
+      plan_day:
+        description: guide_films only - the day to plan, as the calendar says it (24 dekabr); a day with no route yet.
+        type: string
+        required: false
       product:
         description: The product to order, as it is searched for, in plain Latin letters.
         type: string
@@ -147,6 +151,7 @@ jobs:
           E2E_STOP: ${{ inputs.stop || '1' }}
           E2E_PRODUCT: ${{ inputs.product || 'sabun' }}
           E2E_FILMS: ${{ inputs.films }}
+          E2E_PLAN_DAY: ${{ inputs.plan_day }}
           E2E_MISSING: ${{ inputs.missing || 'Maye sabun, bal 300 ml' }}
           E2E_AGENT_COMPANY: ${{ secrets.E2E_GUIDE_COMPANY }}
           E2E_AGENT_EMAIL: ${{ secrets.E2E_GUIDE_EMAIL }}
