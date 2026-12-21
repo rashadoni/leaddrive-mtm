@@ -26,6 +26,7 @@ from emulator_signin import by_id, record, shell, tap
 
 CLINIC = (49.8676, 40.4097)
 NO_PIN = (49.8462, 40.3781)
+WANTED = os.environ.get("E2E_FILMS") or "visit"
 PLAN_DAY = os.environ.get("E2E_PLAN_DAY") or "24 dekabr"
 STEPS = []
 now = ""
@@ -113,6 +114,15 @@ def go(word, name):
 
 def tidy():
     """Off film: what an earlier run left open — a visit, an old workday."""
+    back = says("İşə qayıt")(film.dump())
+    if back and "visit" in WANTED:
+        tap(back)
+        time.sleep(4)
+        film.frame("tidy-back")
+        sure = says("İşə qayıt", 900)(film.dump())
+        if sure:
+            tap(sure)
+        film.until("The workday goes on", lambda seen: says("Günü bitir")(seen), 90)
     seen = film.dump()
     if says("Günü bağla")(seen) or says("Günü bitir")(seen):
         tap(tab("Marşrut"))
@@ -123,8 +133,14 @@ def tidy():
             finish = says("Ziyarəti bitir")(film.dump()) or film.scroll_to(says("Ziyarəti bitir"), 6, 1560)
             if finish:
                 tap(finish)
-                time.sleep(6)
+                time.sleep(5)
                 film.frame("tidy-visit")
+                if says("Təsdiq et")(film.dump()):
+                    tap(says("Təsdiq et")(film.dump()))
+                    time.sleep(8)
+                film.frame("tidy-visited")
+                shell("input keyevent 4")
+                time.sleep(2)
         tap(tab("Bu gün"))
         time.sleep(4)
     close = says("Günü bağla")(film.dump())
@@ -155,19 +171,10 @@ def day():
 def visit():
     film.PLACE = CLINIC
     go("Marşrut", "route-tab")
-    film.until("visit: the route", lambda seen: says("Marşruta başla")(seen) or film.stop_card(seen) or says("Gəldim")(seen) or None, 90)
-    look("route")
-    if says("Marşruta başla")(film.dump()):
-        press("begin", says("Marşruta başla"))
-        time.sleep(5)
-        look("running")
-    arrive = any_of(says("Gəldim — ziyarətə başla"), says("Artıq buradayam"))
-    if not arrive(film.dump()):
-        card = film.stop_card(film.dump())
-        if card:
-            tap(card)
-            time.sleep(3)
-    press("arrive", arrive, scroll=5)
+    film.until("visit: the route", says("Tural"), 90)
+    press("stop", says("Tural"), scroll=4)
+    time.sleep(2)
+    press("arrive", any_of(says("Gəldim — ziyarətə başla"), says("Artıq buradayam")), scroll=5)
     press("open-visit", says("Ziyarəti aç"), 90)
     look("in-visit", says("Foto"), 60, 3)
     shell("input swipe 360 1100 360 600 500")
@@ -175,7 +182,7 @@ def visit():
     press("finish", says("Ziyarəti bitir"), scroll=6)
     time.sleep(3)
     look("finishing")
-    yes = any_of(the("app-choice-confirm"), says("Bitir", 700), says("Yadda saxla", 700), says("Hazırdır", 700))
+    yes = any_of(says("Təsdiq et"), the("app-choice-confirm"), says("Bitir", 700), says("Yadda saxla", 700), says("Hazırdır", 700))
     node = yes(film.dump())
     if node:
         keep("confirm", node)
