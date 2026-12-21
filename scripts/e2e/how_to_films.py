@@ -103,11 +103,12 @@ def arrive_somewhere():
     film.until("visit: the plan can be changed", says("Dərc edilmiş planı dəyişirsiniz"), 60)
     time.sleep(3)
     film.frame("visit-plan-1")
-    chip = find(says("Digər təşkilatlar"), 6, 1330)
+    chip = find(says("Bütün müştərilər"), 6, 1330)
     record(bool(chip), "visit: a shop can be chosen")
     tap(chip)
     time.sleep(4)
     shop = find(says("Market"), 7, 1330)
+    record(bool(shop), "visit: there is a shop to add")
     if shop:
         tap(shop)
         time.sleep(3)
