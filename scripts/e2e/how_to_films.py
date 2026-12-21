@@ -97,22 +97,24 @@ def arrive_somewhere():
     if not change:
         return
     tap(change)
-    film.until("visit: the plan can be changed", says("Klinikalar"), 60)
+    film.until("visit: the plan can be changed", says("Dərc edilmiş planı dəyişirsiniz"), 60)
     time.sleep(3)
     film.frame("visit-plan-1")
-    tap(says("Klinikalar")(film.dump()))
+    chip = find(says("Klinikalar"), 6, 1330)
+    record(bool(chip), "visit: clinics can be chosen")
+    tap(chip)
     time.sleep(3)
-    clinic = find(says("Bahar Klinikası"), 7, 1190)
+    clinic = find(says("Bahar Klinikası"), 7, 1330)
     if clinic:
         tap(clinic)
         time.sleep(3)
         film.frame("visit-plan-2")
-        itself = find(the("planning-clinic-add-itself"), 4, 1190)
+        itself = find(the("planning-clinic-add-itself"), 4, 1330)
         if itself:
             tap(itself)
             time.sleep(3)
     film.frame("visit-plan-3")
-    save = any_of(says("yadda saxla", 1200), says("dərc et", 1200))(film.dump())
+    save = any_of(says("yadda saxla", 1400), says("dərc et", 1400), says("Hazırdır", 1400))(film.dump())
     if save:
         tap(save)
         time.sleep(8)
