@@ -845,6 +845,13 @@ class ApiClient {
   decideKabinetApproval(id: string, input: import("./kabinet").KabinetDecision, guard: () => void) {
     return this.request(`/mobile/route-field/attendance/team-approvals/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify(input) }, 20_000, 2, guard)
   }
+  /** «Elanlar və ad günləri» (step 6): HR's announcements and the coming birthdays; hiding one's own birthday. */
+  getKabinetAnnouncements(guard: () => void) {
+    return this.request("/mobile/route-field/attendance/announcements", {}, 20_000, 2, guard)
+  }
+  setKabinetBirthdayHidden(hidden: boolean, guard: () => void) {
+    return this.request("/mobile/route-field/attendance/birthday", { method: "POST", body: JSON.stringify({ hidden }) }, 20_000, 2, guard)
+  }
   uploadAttendanceDocument(clientRequestId: string, clientAttachmentId: string, path: string, guard: () => void) {
     const body = new FormData()
     body.append("clientRequestId", clientRequestId)

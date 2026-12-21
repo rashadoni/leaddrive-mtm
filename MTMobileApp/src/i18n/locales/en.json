@@ -1733,6 +1733,28 @@
         "TIME_CORRECTION": "Time correction"
       }
     },
+    "news": {
+      "title": "Announcements and birthdays",
+      "titleNoBirthdays": "Announcements",
+      "announcements": "Announcements",
+      "birthdays": "Birthdays",
+      "all": "All announcements ({{count}})",
+      "allTitle": "Announcements and birthdays",
+      "allDesc": "HR's announcements, coming birthdays",
+      "about": "Announcements HR wrote to the whole company or to your department. Beside them, colleagues whose birthday comes in the next two weeks: the day and the month only.",
+      "pinned": "Pinned",
+      "until": "until {{date}}",
+      "noAnnouncements": "No announcements yet.",
+      "noBirthdays": "No birthdays in the next two weeks.",
+      "birthdayToday": "Birthday today",
+      "birthdayTomorrow": "Birthday tomorrow",
+      "birthdayOn": "Birthday · {{date}}",
+      "you": "{{name}} (you)",
+      "ownShown": "Colleagues see your birthday (the day and the month only).",
+      "ownHidden": "Your birthday is hidden from colleagues.",
+      "hideMine": "Hide",
+      "showMine": "Show"
+    },
     "errors": {
       "KABINET_NOT_FOR_YOU": "The kabinet is for employees in the company's personnel records. Ask HR.",
       "KABINET_DOCUMENT_NOT_YOUR_TURN": "Somebody from the company signs first.",
@@ -1752,6 +1774,7 @@
       "MTM_ATTENDANCE_REQUEST_SELF_APPROVAL": "You cannot decide your own request.",
       "MTM_ATTENDANCE_REQUEST_NOT_FOUND": "The request was not found — it may have been withdrawn.",
       "MTM_ATTENDANCE_SCOPE_DENIED": "This employee is not in your team.",
+      "MTM_ATTENDANCE_BIRTHDAY_UNKNOWN": "HR have not written your birthday yet.",
       "generic": "That did not work. Try again."
     },
     "dossier": {

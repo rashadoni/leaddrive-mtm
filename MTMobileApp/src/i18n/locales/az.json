@@ -1733,6 +1733,28 @@
         "TIME_CORRECTION": "Vaxtın düzəlişi"
       }
     },
+    "news": {
+      "title": "Elanlar və ad günləri",
+      "titleNoBirthdays": "Elanlar",
+      "announcements": "Elanlar",
+      "birthdays": "Ad günləri",
+      "all": "Bütün elanlar ({{count}})",
+      "allTitle": "Elanlar və ad günləri",
+      "allDesc": "Kadrlar şöbəsinin elanları, yaxın ad günləri",
+      "about": "Kadrlar şöbəsinin bütün şirkətə və ya şöbənizə yazdığı elanlar. Yanında — iki həftə ərzində ad günü olan həmkarlar: yalnız gün və ay.",
+      "pinned": "Sabitlənib",
+      "until": "{{date}} tarixinədək",
+      "noAnnouncements": "Hələ elan yoxdur.",
+      "noBirthdays": "İki həftə ərzində ad günü yoxdur.",
+      "birthdayToday": "Bu gün ad günüdür",
+      "birthdayTomorrow": "Sabah ad günüdür",
+      "birthdayOn": "Ad günü · {{date}}",
+      "you": "{{name}} (siz)",
+      "ownShown": "Sizin ad gününüz həmkarlara görünür (yalnız gün və ay).",
+      "ownHidden": "Sizin ad gününüz həmkarlardan gizlədilib.",
+      "hideMine": "Gizlət",
+      "showMine": "Göstər"
+    },
     "errors": {
       "KABINET_NOT_FOR_YOU": "Kabinet kadrlar uçotundakı əməkdaşlar üçündür. Kadrlar şöbəsinə müraciət edin.",
       "KABINET_DOCUMENT_NOT_YOUR_TURN": "Əvvəlcə şirkətdən imzalayan imzalamalıdır.",
@@ -1752,6 +1774,7 @@
       "MTM_ATTENDANCE_REQUEST_SELF_APPROVAL": "Öz müraciətiniz barədə qərar verə bilməzsiniz.",
       "MTM_ATTENDANCE_REQUEST_NOT_FOUND": "Müraciət tapılmadı — geri götürülmüş ola bilər.",
       "MTM_ATTENDANCE_SCOPE_DENIED": "Bu əməkdaş sizin komandanızda deyil.",
+      "MTM_ATTENDANCE_BIRTHDAY_UNKNOWN": "Ad gününüz kadrlar şöbəsində hələ yazılmayıb.",
       "generic": "Alınmadı. Yenidən cəhd edin."
     },
     "dossier": {

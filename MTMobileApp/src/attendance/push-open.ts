@@ -11,7 +11,9 @@ import { NativeModules, PermissionsAndroid, Platform } from "react-native"
 // navigator opens a route only if it has it.
 const TIME_PUSH_ROUTES: Readonly<Record<string, string>> = { AttendanceExplanations: "OwnExplanations", AttendanceRequests: "OwnRequests", Approvals: "Approvals",
   // The office decided on an agent's order (owner, 2026-12-14).
-  Orders: "AgentOrders" }
+  Orders: "AgentOrders",
+  // HR's new announcement (2026-12-21, «Elanlar və ad günləri»): the first screen, where the block shows it.
+  OwnKabinet: "OwnKabinet" }
 
 export function timeRouteForPushTarget(target: unknown): string | null {
   return typeof target === "string" && Object.prototype.hasOwnProperty.call(TIME_PUSH_ROUTES, target) ? TIME_PUSH_ROUTES[target] : null
