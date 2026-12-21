@@ -3,7 +3,7 @@ import { officeAgent, officeBootstrap } from "../../test-support/office-attendan
 
 it.each(["EMPLOYEE", "ADMIN", "MANAGER", "SUPERVISOR"])("%s receives only personal attendance even with manager permissions", role => {
   expect(attendanceTabs(officeBootstrap(role), { ...officeAgent, role })).toEqual([
-    "OwnWorkday", "OwnRequests", "OwnExplanations", "OwnInbox", "OwnProfile",
+    "OwnKabinet", "OwnWorkday", "OwnRequests", "OwnExplanations", "OwnInbox", "OwnProfile",
   ])
 })
 it("cannot open attendance as a field agent, without a grant, or with a foreign identity", () => {
@@ -18,7 +18,7 @@ it("cannot open attendance as a field agent, without a grant, or with a foreign 
 it("revoking requests removes that destination without taking away the granted workday", () => {
   const data = officeBootstrap()
   data.policies.agentPermissions!.attendanceRequests = false
-  expect(attendanceTabs(data, officeAgent)).toEqual(["OwnWorkday", "OwnExplanations", "OwnInbox", "OwnProfile"])
+  expect(attendanceTabs(data, officeAgent)).toEqual(["OwnKabinet", "OwnWorkday", "OwnExplanations", "OwnInbox", "OwnProfile"])
 })
 it("uses a different installed application identity from MTM", () => {
   expect(ATTENDANCE_APP.applicationId).toBe("com.leaddrive.attendance")

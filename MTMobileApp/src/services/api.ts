@@ -808,6 +808,43 @@ class ApiClient {
   answerAttendanceExplanation(input: import("./attendance-explanations").AttendanceExplanationAnswer, guard: () => void) {
     return this.request("/mobile/route-field/attendance/explanations", { method: "POST", body: JSON.stringify(input) }, 20_000, 2, guard)
   }
+  /**
+   * «Kabinetim» in Time (owner, 2026-12-21): the kabinet's own stores on the server (leaddrive-v2
+   * src/lib/mtm/kabinet), read with the Time token — the phone and the computer show the same figures.
+   */
+  getKabinetPanel(guard: () => void) {
+    return this.request("/mobile/route-field/attendance/panel", {}, 20_000, 2, guard)
+  }
+  getKabinetDocuments(guard: () => void) {
+    return this.request("/mobile/route-field/attendance/documents", {}, 20_000, 2, guard)
+  }
+  openKabinetSigning(documentId: string, guard: () => void) {
+    return this.request(`/mobile/route-field/attendance/documents/${encodeURIComponent(documentId)}/sign`, { method: "POST" }, 20_000, 2, guard)
+  }
+  openKabinetCopy(documentId: string, guard: () => void) {
+    return this.request(`/mobile/route-field/attendance/documents/${encodeURIComponent(documentId)}/copy`, { method: "POST" }, 20_000, 2, guard)
+  }
+  getKabinetMyData(guard: () => void) {
+    return this.request("/mobile/route-field/attendance/my-data", {}, 20_000, 2, guard)
+  }
+  getKabinetMonth(month: string | null, guard: () => void) {
+    return this.request(`/mobile/route-field/attendance/month${month ? `?month=${encodeURIComponent(month)}` : ""}`, {}, 20_000, 2, guard)
+  }
+  getKabinetColleagues(guard: () => void) {
+    return this.request("/mobile/route-field/attendance/colleagues", {}, 20_000, 2, guard)
+  }
+  getKabinetTeamLeave(guard: () => void) {
+    return this.request("/mobile/route-field/attendance/team-leave", {}, 20_000, 2, guard)
+  }
+  getKabinetTeamToday(guard: () => void) {
+    return this.request("/mobile/route-field/attendance/team-today", {}, 20_000, 2, guard)
+  }
+  getKabinetApprovals(guard: () => void) {
+    return this.request("/mobile/route-field/attendance/team-approvals", {}, 20_000, 2, guard)
+  }
+  decideKabinetApproval(id: string, input: import("./kabinet").KabinetDecision, guard: () => void) {
+    return this.request(`/mobile/route-field/attendance/team-approvals/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify(input) }, 20_000, 2, guard)
+  }
   uploadAttendanceDocument(clientRequestId: string, clientAttachmentId: string, path: string, guard: () => void) {
     const body = new FormData()
     body.append("clientRequestId", clientRequestId)

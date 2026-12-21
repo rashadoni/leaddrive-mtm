@@ -19,6 +19,8 @@ import AttendanceRequestsScreen from "../screens/attendance/AttendanceRequestsSc
 import AttendanceExplanationsScreen from "../screens/attendance/AttendanceExplanationsScreen"
 import AttendanceInboxScreen from "../screens/attendance/AttendanceInboxScreen"
 import ProfileScreen from "../screens/profile/ProfileScreen"
+import KabinetScreen from "../screens/attendance/KabinetScreen"
+import KabinetSectionScreen from "../screens/attendance/KabinetSectionScreen"
 import { TimePresentation, timeColor } from "./ui/TimeUI"
 import { ATTENDANCE_APP, attendanceTabs } from "./profile"
 import { consumeOpenedPushTarget, timeRouteForPushTarget } from "./push-open"
@@ -27,13 +29,15 @@ const Tab = createBottomTabNavigator(), Stack = createNativeStackNavigator()
 const CompactWorkday = () => <AttendanceWorkdayScreen compact />
 const OwnProfile = () => <ProfileScreen versionLabel={`${ATTENDANCE_APP.displayName} v${ATTENDANCE_APP.version}`} />
 const screens: Record<string, { component: React.ComponentType<any>; label: string; icon: string }> = {
+  // «Kabinetim» (owner, 2026-12-21, step 4 of the approved mockup): Time's first screen, the kabinet's own blocks.
+  OwnKabinet: { component: withFieldColorScheme(KabinetScreen), label: "kabinet.pageTitle", icon: "apps-outline" },
   OwnWorkday: { component: withFieldColorScheme(CompactWorkday), label: "officeAttendance.workday", icon: "time-outline" },
   OwnRequests: { component: withFieldColorScheme(AttendanceRequestsScreen), label: "attendanceRequests.title", icon: "document-text-outline" },
   OwnExplanations: { component: withFieldColorScheme(AttendanceExplanationsScreen), label: "explanations.tab", icon: "chatbox-ellipses-outline" },
   OwnInbox: { component: withFieldColorScheme(AttendanceInboxScreen), label: "officeAttendance.inbox", icon: "notifications-outline" },
   OwnProfile: { component: withFieldColorScheme(OwnProfile), label: "officeAttendance.profile", icon: "person-outline" },
 }
-const tabLabels: Record<string, string> = { OwnWorkday: "day", OwnRequests: "requests", OwnExplanations: "explanations", OwnInbox: "inbox", OwnProfile: "profile" }
+const tabLabels: Record<string, string> = { OwnKabinet: "kabinet", OwnWorkday: "day", OwnRequests: "requests", OwnExplanations: "explanations", OwnInbox: "inbox", OwnProfile: "profile" }
 function OwnTabs() {
   // Stack screens can be cached independently of AttendanceNavigator.
   useFieldColorScheme()
@@ -44,7 +48,7 @@ function OwnTabs() {
   const { data, routeFieldAccess } = useBootstrapStore()
   const tabs = attendanceTabs(data, agent)
   if (!tabs.length) return <RouteFieldAccessScreen attendance access={routeFieldAccess === "offline" ? "offline" : routeFieldAccess === "pending" ? "pending" : "disabled"} />
-  return <Tab.Navigator initialRouteName="OwnWorkday" screenOptions={{
+  return <Tab.Navigator initialRouteName={tabs[0]} screenOptions={{
     headerShown: false,
     tabBarActiveTintColor: timeColor.accent,
     tabBarInactiveTintColor: timeColor.muted,
@@ -80,7 +84,10 @@ export default function AttendanceNavigator() {
   const admitted = tabs.length > 0
   return <TimePresentation.Provider value><NavigationContainer ref={navigation} onReady={() => setNavigationReady(true)} theme={scheme === "dark" ? DarkTheme : DefaultTheme}>
     <Stack.Navigator key={`${auth.agent?.organizationId ?? ""}:${auth.agent?.id ?? ""}:${admitted}`} screenOptions={{ headerShown: false }}>
-      {auth.isLoggedIn ? <Stack.Screen name="Main" component={OwnTabs} /> : auth.hasServer ?
+      {auth.isLoggedIn ? <>
+        <Stack.Screen name="Main" component={OwnTabs} />
+        {admitted && <Stack.Screen name="KabinetSection" component={withFieldColorScheme(KabinetSectionScreen)} />}
+      </> : auth.hasServer ?
         <Stack.Screen name="Login">{() => <LoginScreen productName={ATTENDANCE_APP.displayName} serverDomain={auth.serverDomain} companyName={auth.companyName} onSwitchServer={auth.switchServer} />}</Stack.Screen> :
         <Stack.Screen name="Server">{() => <ServerScreen productName={ATTENDANCE_APP.displayName} onServerSelected={auth.setServer} />}</Stack.Screen>}
     </Stack.Navigator>
