@@ -35,6 +35,7 @@ import {
 } from "./self-plan-day"
 import { useHintsStore } from "../../store/hints"
 import { fieldTheme, themed } from "../../theme/fieldTheme"
+import HowToButton from "../../components/how-to/HowToButton"
 import AgentSearchField, { AgentSearchNoMatch } from "../../components/AgentSearchField"
 import { filterAgentsByName } from "../../services/agent-search"
 import { fieldEligibilityReasonKey, type FieldEligibilityReason } from "../../lib/field-eligibility-reason"
@@ -1935,7 +1936,7 @@ export default function PlanningWorkspaceCore({
                   <Text style={styles.fieldLabel}>{selfPlanning ? selfCopy.chooseTargets : t("managerShell.planChooseTargetType")}</Text>
                   {selfPlanning ? null : <Text style={styles.fieldHelp}>{t("managerShell.planChooseTargetTypeHelp")}</Text>}
                 </View>
-                {singleDay ? null : (
+                {singleDay ? (selfPlanning ? <HowToButton film="plan" /> : null) : (
                   <View style={styles.activeDayPill}>
                     <Icon name="calendar-outline" size={16} color={fieldTheme.color.primaryStrong} />
                     <Text style={styles.activeDayPillText}>{formatPlanDate(activeDate, i18n.language, true)}</Text>

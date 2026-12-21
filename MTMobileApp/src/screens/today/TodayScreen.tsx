@@ -23,6 +23,8 @@ import { useNavigation, type NavigationProp } from "@react-navigation/native"
 import { useTranslation } from "react-i18next"
 import Icon from "react-native-vector-icons/Ionicons"
 import SyncStatusChip from "../../components/SyncStatusChip"
+import HowToButton from "../../components/how-to/HowToButton"
+import { workdayFilm } from "../../how-to/films"
 import StatusBarBand from "../../components/StatusBarBand"
 import LightScreenStatusBar from "../../components/LightScreenStatusBar"
 import NotificationBell from "../../components/NotificationBell"
@@ -597,6 +599,12 @@ export default function TodayScreen() {
       })
     : null
 
+  const howToFilm = workdayFilm({
+    hydrated: workdayHydrated,
+    open: workdayOpen || workdayStarting || workdayEnding,
+    finishedToday: Boolean(workdayFinishedToday),
+  })
+
   return (
     <View style={styles.screen}>
       <ScrollView
@@ -684,25 +692,28 @@ export default function TodayScreen() {
                               : "todayV2.dayNotStarted")}
                   </Text>
                 </View>
-                <Text style={styles.workdayBody}>
-                  {!workdayHydrated
-                    ? t("todayV2.dayCheckingBody")
-                    : workdayStarting
-                      ? t("todayV2.dayStartingBody")
-                        : workdayEnding
-                          ? t("todayV2.dayEndingBody")
-                          : workdayPaused
-                            ? (pausedSince
-                              ? t("todayV2.dayPausedSince", { time: pausedSince })
-                              : t("todayV2.dayPausedBody"))
-                          : workdayActive && startedAt
-                          ? (startedOn
-                            ? t("todayV2.dayStartedOnAt", { date: startedOn, time: startedAt })
-                            : t("todayV2.dayStartedAt", { time: startedAt }))
-                          : workdayFinishedToday
-                            ? t(workdayReturnable ? "todayV2.dayFinishedReturn" : "todayV2.dayFinishedAt", { time: finishedAt ?? "" })
-                            : t("todayV2.dayStartHint")}
-                </Text>
+                <View style={styles.workdayBodyRow}>
+                  <Text style={[styles.workdayBody, styles.workdayBodyText]}>
+                    {!workdayHydrated
+                      ? t("todayV2.dayCheckingBody")
+                      : workdayStarting
+                        ? t("todayV2.dayStartingBody")
+                          : workdayEnding
+                            ? t("todayV2.dayEndingBody")
+                            : workdayPaused
+                              ? (pausedSince
+                                ? t("todayV2.dayPausedSince", { time: pausedSince })
+                                : t("todayV2.dayPausedBody"))
+                            : workdayActive && startedAt
+                            ? (startedOn
+                              ? t("todayV2.dayStartedOnAt", { date: startedOn, time: startedAt })
+                              : t("todayV2.dayStartedAt", { time: startedAt }))
+                            : workdayFinishedToday
+                              ? t(workdayReturnable ? "todayV2.dayFinishedReturn" : "todayV2.dayFinishedAt", { time: finishedAt ?? "" })
+                              : t("todayV2.dayStartHint")}
+                  </Text>
+                  {howToFilm ? <HowToButton film={howToFilm} /> : null}
+                </View>
                 {workdayReturnRefused ? (
                   <Text style={styles.inlineError}>
                     {t(workdayReturnRefused === "locked" ? "todayV2.returnLocked" : "todayV2.returnNotToday")}
@@ -1262,6 +1273,8 @@ const styles = themed(() => StyleSheet.create({
     lineHeight: 23,
     fontWeight: "700",
   },
+  workdayBodyRow: { flexDirection: "row", alignItems: "center", gap: fieldTheme.space.md },
+  workdayBodyText: { flex: 1 },
   workdayBody: {
     color: fieldTheme.color.inkMuted,
     fontSize: 14,

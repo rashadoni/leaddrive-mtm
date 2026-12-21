@@ -33,6 +33,7 @@ import WorkplacePlacePicker from "../../components/WorkplacePlacePicker"
 import { useBootstrapStore } from "../../store/bootstrap"
 import { listedSpecialty, specialtySuggestions } from "../../services/doctor-specialty"
 import { fieldTheme, themed } from "../../theme/fieldTheme"
+import HowToButton from "../../components/how-to/HowToButton"
 import { isTabletWidth } from "../../theme/layoutBreakpoints"
 
 const COPY = {
@@ -253,7 +254,8 @@ export default function DoctorCreateRequestScreen() {
         <Pressable accessibilityRole="button" accessibilityLabel={copy.back} onPress={() => navigation.goBack()} style={styles.backButton}>
           <Icon name="arrow-back" size={22} color={fieldTheme.color.ink} />
         </Pressable>
-        <Text style={styles.title}>{copy.title}</Text>
+        <Text style={[styles.title, styles.titleText]}>{copy.title}</Text>
+        <HowToButton film="doctor" />
       </View>
       <ScrollView contentContainerStyle={[styles.content, tablet && styles.contentTablet]} keyboardShouldPersistTaps="handled">
         <View style={styles.notice}>
@@ -296,6 +298,7 @@ const styles = themed(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: fieldTheme.color.canvas },
   header: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: fieldTheme.color.border, backgroundColor: fieldTheme.color.surface },
   backButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 14, backgroundColor: fieldTheme.color.surfaceStrong },
+  titleText: { flex: 1 },
   title: { color: fieldTheme.color.ink, fontSize: 21, fontWeight: "900" },
   content: { width: "100%", maxWidth: 760, alignSelf: "center", padding: 16, paddingBottom: 40, gap: 14 },
   contentTablet: { padding: 24 },

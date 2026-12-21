@@ -29,6 +29,7 @@ import { useAuthStore } from "../../store/auth"
 import { CACHED_VIEW_NOTICE_KEYS, cachedViewNotice } from "../../lib/cached-view-notice"
 import { useSyncStatusStore } from "../../store/sync-status"
 import { fieldTheme, themed } from "../../theme/fieldTheme"
+import HowToButton from "../../components/how-to/HowToButton"
 import LightScreenStatusBar from "../../components/LightScreenStatusBar"
 import { isExpandedTabletWidth } from "../../theme/layoutBreakpoints"
 import FeedbackToast from "../../components/FeedbackToast"
@@ -557,6 +558,7 @@ export default function TaskDetailScreen() {
             <Icon name="arrow-back" size={22} color={fieldTheme.color.ink} />
             <Text style={styles.backText}>{copy.back}</Text>
           </TouchableOpacity>
+          <HowToButton film="task" />
         </View>
       </View>
 
@@ -1046,7 +1048,7 @@ const styles = themed(() => StyleSheet.create({
   sheetTitle: { flex: 1, color: fieldTheme.color.ink, fontSize: 20, lineHeight: 26, fontWeight: "800" },
   sheetClose: { minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center" },
   sheetContent: { padding: fieldTheme.space.lg },
-  headerInner: { width: "100%", maxWidth: 1120, alignSelf: "center" },
+  headerInner: { width: "100%", maxWidth: 1120, alignSelf: "center", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   backButton: { flexDirection: "row", alignItems: "center", gap: fieldTheme.space.sm, paddingRight: fieldTheme.space.md },
   backText: { color: fieldTheme.color.ink, fontSize: 16, fontWeight: "800" },
   headerTitle: { color: fieldTheme.color.ink, fontSize: 24, lineHeight: 31, fontWeight: "900" },

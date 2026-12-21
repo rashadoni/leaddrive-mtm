@@ -81,6 +81,7 @@ import type { SignatureCapture } from "../../services/visit-signature-path"
 import StatusBarBand from "../../components/StatusBarBand"
 import LightScreenStatusBar from "../../components/LightScreenStatusBar"
 import RouteSectionHeader from "./RouteSectionHeader"
+import HowToButton from "../../components/how-to/HowToButton"
 import { DayLineStation } from "../../components/DayLine"
 import { dayStopState } from "../../components/day-line"
 import { fieldTheme, themed, useFieldColorScheme } from "../../theme/fieldTheme"
@@ -1226,7 +1227,8 @@ function PointActionPanel({
       <View style={[styles.actionPanel, flushTop && styles.flushTop]}>
         <View style={styles.actionEyebrowRow}>
           <View style={styles.liveDot} />
-          <Text style={styles.actionEyebrow}>{copy.activeVisit}</Text>
+          <Text style={[styles.actionEyebrow, styles.actionEyebrowText]}>{copy.activeVisit}</Text>
+          <HowToButton film="visit" />
         </View>
         <Text style={styles.actionTitle}>{who.name}</Text>
         {who.place ? <Text style={styles.actionAddress}>{who.place}</Text> : null}
@@ -1361,7 +1363,10 @@ function PointActionPanel({
 
   return (
     <View style={[styles.actionPanel, flushTop && styles.flushTop]}>
-      <Text style={styles.actionEyebrow}>{isRecommended ? copy.nextStop : copy.selectedStop}</Text>
+      <View style={styles.actionEyebrowRow}>
+        <Text style={[styles.actionEyebrow, styles.actionEyebrowText]}>{isRecommended ? copy.nextStop : copy.selectedStop}</Text>
+        {visited || skipped ? null : <HowToButton film="visit" />}
+      </View>
       <Text style={styles.actionTitle}>{who.name}</Text>
       {who.place ? <Text style={styles.actionAddress}>{who.place}</Text> : null}
       {/* The card that sends him there says it too (live check 2026-10-30). */}
@@ -2821,6 +2826,7 @@ const styles = themed(() => StyleSheet.create({
   actionEmptyText: { color: fieldTheme.color.inkMuted, fontSize: 15, lineHeight: 21, textAlign: "center", maxWidth: 320 },
   actionEyebrowRow: { flexDirection: "row", alignItems: "center", gap: fieldTheme.space.sm },
   liveDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: fieldTheme.color.success },
+  actionEyebrowText: { flex: 1 },
   actionEyebrow: { color: fieldTheme.color.primaryStrong, fontSize: 12, fontWeight: "700", letterSpacing: 0.7 },
   staleVisitPanel: { borderColor: fieldTheme.color.danger },
   staleVisitEyebrow: { flex: 1, color: fieldTheme.color.danger },
