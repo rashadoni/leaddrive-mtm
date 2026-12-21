@@ -1,6 +1,6 @@
 import React, { useState } from "react"
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native"
-import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTranslation } from "react-i18next"
 import Icon from "react-native-vector-icons/Ionicons"
 import { filmFrame, HOW_TO_FILMS, howToFilmsSpoken, type HowToFilm } from "../../how-to/films"
@@ -39,7 +39,19 @@ export default function HowToButton({ film, onDark = false }: {
   )
 }
 
-function HowToFilmWindow({ film, onClose }: { film: HowToFilm; onClose: () => void }) {
+function HowToFilmWindow(props: { film: HowToFilm; onClose: () => void }) {
+  return (
+    <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={props.onClose}>
+      {/* The window lies under Android's bars and the screens do not: it measures the bars itself, or the cross
+          stands on the clock (seen on the emulator, 2026-12-21). */}
+      <SafeAreaProvider>
+        <FilmOverScreen {...props} />
+      </SafeAreaProvider>
+    </Modal>
+  )
+}
+
+function FilmOverScreen({ film, onClose }: { film: HowToFilm; onClose: () => void }) {
   const { t } = useTranslation()
   const insets = useSafeAreaInsets()
   const [state, setState] = useState<"playing" | HowToFilmState>("playing")
@@ -47,60 +59,58 @@ function HowToFilmWindow({ film, onClose }: { film: HowToFilm; onClose: () => vo
   const frame = filmFrame(room)
   const playing = state === "playing"
   return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      <View testID="how-to-film" style={[styles.window, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t("howTo.close")}
-          testID="how-to-close"
-          hitSlop={8}
-          onPress={onClose}
-          style={({ pressed }) => [styles.close, pressed && styles.pressed]}
-        >
-          <Icon name="close" size={26} color={fieldTheme.color.primaryStrong} />
-        </Pressable>
-        <View
-          style={styles.room}
-          onLayout={({ nativeEvent: { layout } }) => setRoom({ width: layout.width, height: layout.height })}
-        >
-          {state === "failed" ? (
-            <View style={styles.failed}>
-              <Text style={styles.failedText} accessibilityLiveRegion="polite">{t("howTo.failed")}</Text>
-            </View>
-          ) : frame.width > 0 ? (
-            // A tap on the film stops it; it goes on by the button below.
-            <Pressable
-              testID="how-to-picture"
-              accessibilityRole="button"
-              accessibilityLabel={`${t(`howTo.films.${film}`)}. ${t(playing ? "howTo.pause" : "howTo.resume")}`}
-              onPress={() => setState(playing ? "paused" : "playing")}
-              style={[styles.frame, frame]}
-            >
-              <HowToFilmView
-                film={HOW_TO_FILMS[film]}
-                playing={playing}
-                onFilmState={(event) => setState(event.nativeEvent.state)}
-                style={frame}
-              />
-            </Pressable>
-          ) : null}
-        </View>
-        {/* The place is kept while the film plays, so the picture does not jump. */}
-        <View style={styles.below}>
-          {playing || state === "failed" ? null : (
-            <Pressable
-              accessibilityRole="button"
-              testID="how-to-play"
-              onPress={() => setState("playing")}
-              style={({ pressed }) => [styles.play, pressed && styles.pressed]}
-            >
-              <Icon name={state === "ended" ? "refresh" : "play"} size={20} color={fieldTheme.color.primaryStrong} />
-              <Text style={styles.playText}>{t(state === "ended" ? "howTo.again" : "howTo.resume")}</Text>
-            </Pressable>
-          )}
-        </View>
+    <View testID="how-to-film" style={[styles.window, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("howTo.close")}
+        testID="how-to-close"
+        hitSlop={8}
+        onPress={onClose}
+        style={({ pressed }) => [styles.close, pressed && styles.pressed]}
+      >
+        <Icon name="close" size={26} color={fieldTheme.color.primaryStrong} />
+      </Pressable>
+      <View
+        style={styles.room}
+        onLayout={({ nativeEvent: { layout } }) => setRoom({ width: layout.width, height: layout.height })}
+      >
+        {state === "failed" ? (
+          <View style={styles.failed}>
+            <Text style={styles.failedText} accessibilityLiveRegion="polite">{t("howTo.failed")}</Text>
+          </View>
+        ) : frame.width > 0 ? (
+          // A tap on the film stops it; it goes on by the button below.
+          <Pressable
+            testID="how-to-picture"
+            accessibilityRole="button"
+            accessibilityLabel={`${t(`howTo.films.${film}`)}. ${t(playing ? "howTo.pause" : "howTo.resume")}`}
+            onPress={() => setState(playing ? "paused" : "playing")}
+            style={[styles.frame, frame]}
+          >
+            <HowToFilmView
+              film={HOW_TO_FILMS[film]}
+              playing={playing}
+              onFilmState={(event) => setState(event.nativeEvent.state)}
+              style={frame}
+            />
+          </Pressable>
+        ) : null}
       </View>
-    </Modal>
+      {/* The place is kept while the film plays, so the picture does not jump. */}
+      <View style={styles.below}>
+        {playing || state === "failed" ? null : (
+          <Pressable
+            accessibilityRole="button"
+            testID="how-to-play"
+            onPress={() => setState("playing")}
+            style={({ pressed }) => [styles.play, pressed && styles.pressed]}
+          >
+            <Icon name={state === "ended" ? "refresh" : "play"} size={20} color={fieldTheme.color.primaryStrong} />
+            <Text style={styles.playText}>{t(state === "ended" ? "howTo.again" : "howTo.resume")}</Text>
+          </Pressable>
+        )}
+      </View>
+    </View>
   )
 }
 

@@ -89,35 +89,73 @@ def today():
     record(bool(says("Günü bitir")(film.dump())), "end: the workday goes on")
 
 
-def visit():
-    film.PLACE = guide.CLINIC
-    guide.go("Marşrut", "route-tab")
-    time.sleep(4)
-    for who in ("", "Leyla", "Tural", "Aysel"):
-        if says("Ziyarəti aç")(film.dump()):
+def arrive_somewhere():
+    """A visit that goes on: one already open, or one more stop for the agent's own route of today."""
+    if says("Ziyarəti aç")(film.dump()):
+        return
+    change = says("Planı dəyiş")(film.dump())
+    if not change:
+        return
+    tap(change)
+    film.until("visit: the plan can be changed", says("Klinikalar"), 60)
+    time.sleep(3)
+    film.frame("visit-plan-1")
+    tap(says("Klinikalar")(film.dump()))
+    time.sleep(3)
+    clinic = find(says("Bahar Klinikası"), 7, 1190)
+    if clinic:
+        tap(clinic)
+        time.sleep(3)
+        film.frame("visit-plan-2")
+        itself = find(the("planning-clinic-add-itself"), 4, 1190)
+        if itself:
+            tap(itself)
+            time.sleep(3)
+    film.frame("visit-plan-3")
+    save = any_of(says("yadda saxla", 1200), says("dərc et", 1200))(film.dump())
+    if save:
+        tap(save)
+        time.sleep(8)
+    film.frame("visit-plan-4")
+    for _ in range(4):
+        if says("Növbəti müştəri")(film.dump()) or says("Planı dəyiş")(film.dump()):
             break
-        if not who:
-            continue
-        stop = find(says(who), 4)
-        if not stop:
-            continue
+        shell("input keyevent 4")
+        time.sleep(2)
+    for _ in range(3):
+        shell("input swipe 360 1000 360 500 400")
+        time.sleep(1)
+    stop = says("Bahar Klinikası", 260, 1330)(film.dump())
+    film.frame("visit-stop")
+    if stop:
         tap(stop)
         time.sleep(3)
         arrive = find(any_of(says("Gəldim — ziyarətə başla"), says("Artıq buradayam")), 4, 1560)
         if arrive:
             tap(arrive)
             time.sleep(10)
-        film.frame(f"visit-{who}")
-        if says("Ziyarət davam edir")(film.dump()):
-            break
-        shell("input keyevent 4")
-        time.sleep(3)
+        film.frame("visit-arrived")
+
+
+def visit():
+    film.PLACE = guide.CLINIC
+    guide.go("Marşrut", "route-tab")
+    time.sleep(6)
+    arrive_somewhere()
     if says("Ziyarəti aç")(film.dump()):
         tap(says("Ziyarəti aç")(film.dump()))
         time.sleep(4)
     film.until("visit: a visit goes on", says("Ziyarət davam edir"), 20)
     show("visit", back=True)
-    record(bool(find(says("Ziyarəti bitir"), 6, 1560)), "visit: the visit goes on after the film")
+    finish = find(says("Ziyarəti bitir"), 6, 1560)
+    record(bool(finish), "visit: the visit goes on after the film")
+    if finish:  # off film: the next walk starts clean
+        tap(finish)
+        time.sleep(4)
+        sure = says("Təsdiq et")(film.dump())
+        if sure:
+            tap(sure)
+            time.sleep(8)
 
 
 def plan():
@@ -157,7 +195,7 @@ def doctor():
 def moved():
     guide.people()
     tap(find(says("Tural"), 6))
-    film.until("moved: the doctor's card", says("Həkim"), 60)
+    film.until("moved: the doctor's card", says("Əsas məlumatlar"), 60)
     time.sleep(3)
     tap(find(says("Dəyişiklik təklif et"), 6))
     time.sleep(2)
@@ -173,7 +211,27 @@ def task():
     show("task")
 
 
-SCREENS = {"today": today, "visit": visit, "plan": plan, "pin": pin, "doctor": doctor, "moved": moved, "task": task}
+def tomorrow():
+    """The day not started yet, seen without waiting for midnight: today's day is ended, the phone's clock moved."""
+    guide.go("Bu gün", "today-tab")
+    if says("Günü bitir")(film.dump()):
+        tap(says("Günü bitir")(film.dump()))
+        film.until("tomorrow: the day is being ended", says("İş gününü bitirirsiniz?"), 40)
+        tap(says("Günü bitir", 700)(film.dump()))
+        film.until("tomorrow: the day is over", says("İşə qayıt"), 90)
+        record(not the("how-to-day")(film.dump()) and not the("how-to-end")(film.dump()), "tomorrow: after the day there is no film")
+    base.adb("root", check=False)
+    time.sleep(6)
+    base.adb("wait-for-device", check=False)
+    shell("settings put global auto_time 0; date @$(( $(date +%s) + 86400 ))", check=False)
+    shell(f"am force-stop {base.PKG}; monkey -p {base.PKG} -c android.intent.category.LAUNCHER 1", check=False)
+    film.until("day: not started yet", says("Günə başla"), 120)
+    time.sleep(5)
+    show("day")
+    record(bool(says("Günə başla")(film.dump())), "day: it still waits to be started")
+
+
+SCREENS = {"today": today, "visit": visit, "plan": plan, "pin": pin, "doctor": doctor, "moved": moved, "task": task, "tomorrow": tomorrow}
 
 
 def walk():

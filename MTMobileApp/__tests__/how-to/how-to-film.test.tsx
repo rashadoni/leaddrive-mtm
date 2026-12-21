@@ -1,5 +1,8 @@
 jest.mock("react-native-vector-icons/Ionicons", () => "Icon")
-jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 30, bottom: 16, left: 0, right: 0 }) }))
+jest.mock("react-native-safe-area-context", () => ({
+  SafeAreaProvider: ({ children }: { children: unknown }) => children,
+  useSafeAreaInsets: () => ({ top: 30, bottom: 16, left: 0, right: 0 }),
+}))
 let mockLanguage = "az"
 jest.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: mockLanguage } }),
