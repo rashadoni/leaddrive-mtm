@@ -108,7 +108,7 @@ android {
         // build used to carry 43. 1000+ stays above the installed base (42/43)
         // and keeps growing with each run. A local build without it stays 43.
         versionCode((System.getenv("MTM_VERSION_CODE") ?: "99").toInteger())
-        versionName "3.14.1"
+        versionName "3.15.0"
         if (attendanceApp) versionName "1.0.0"
     }
     if (attendanceApp) {
@@ -121,6 +121,9 @@ android {
             debug.res.srcDir "src/attendance/res"
             release.res.srcDir "src/attendance/res"
         }
+    } else {
+        // «Necə edim?»: the short films of the field work. LeadDrive Time has none of these screens.
+        sourceSets { main.res.srcDir "src/field/res" }
     }
     signingConfigs {
         debug {

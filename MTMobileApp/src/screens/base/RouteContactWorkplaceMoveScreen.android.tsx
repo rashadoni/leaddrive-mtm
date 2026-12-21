@@ -37,6 +37,7 @@ import type { LocationFixReading } from "./organization-location-fix-model"
 import WorkplacePlacePicker from "../../components/WorkplacePlacePicker"
 import { useHeaderTop } from "../../hooks/useTabBarHeight"
 import { fieldTheme, themed } from "../../theme/fieldTheme"
+import HowToButton from "../../components/how-to/HowToButton"
 import { isTabletWidth } from "../../theme/layoutBreakpoints"
 
 function newKey(): string {
@@ -168,7 +169,10 @@ export default function RouteContactWorkplaceMoveScreen() {
           <Icon name="arrow-back" size={21} color={fieldTheme.color.onColor} />
           <Text style={styles.backText}>{t("workplaceMove.back")}</Text>
         </Pressable>
-        <Text style={styles.title} numberOfLines={2}>{t("workplaceMove.title")}</Text>
+        <View style={styles.titleRow}>
+          <Text style={[styles.title, styles.titleText]} numberOfLines={2}>{t("workplaceMove.title")}</Text>
+          <HowToButton film="moved" onDark />
+        </View>
       </View>
 
       {loading ? (
@@ -263,7 +267,9 @@ const styles = themed(() => StyleSheet.create({
   header: { paddingHorizontal: fieldTheme.space.lg, paddingBottom: fieldTheme.space.lg, backgroundColor: fieldTheme.color.primaryStrong },
   backButton: { alignSelf: "flex-start", minHeight: 44, flexDirection: "row", alignItems: "center", gap: 7, paddingRight: fieldTheme.space.md },
   backText: { color: fieldTheme.color.onColor, fontSize: 14, fontWeight: "800" },
-  title: { color: fieldTheme.color.onColor, fontSize: 23, lineHeight: 29, fontWeight: "900", marginTop: fieldTheme.space.sm },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: fieldTheme.space.sm, marginTop: fieldTheme.space.sm },
+  titleText: { flex: 1 },
+  title: { color: fieldTheme.color.onColor, fontSize: 23, lineHeight: 29, fontWeight: "900" },
   state: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, paddingHorizontal: 24 },
   stateText: { color: fieldTheme.color.ink, fontSize: 15, lineHeight: 21, fontWeight: "700", textAlign: "center" },
   retry: { minHeight: 44, justifyContent: "center", paddingHorizontal: 18, borderRadius: 14, backgroundColor: fieldTheme.color.primary },

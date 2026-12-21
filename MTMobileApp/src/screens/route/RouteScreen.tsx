@@ -81,6 +81,7 @@ import type { SignatureCapture } from "../../services/visit-signature-path"
 import StatusBarBand from "../../components/StatusBarBand"
 import LightScreenStatusBar from "../../components/LightScreenStatusBar"
 import RouteSectionHeader from "./RouteSectionHeader"
+import HowToButton from "../../components/how-to/HowToButton"
 import { DayLineStation } from "../../components/DayLine"
 import { dayStopState } from "../../components/day-line"
 import { fieldTheme, themed, useFieldColorScheme } from "../../theme/fieldTheme"
@@ -892,12 +893,15 @@ function RoutePathHead({
   total,
   language,
   copy,
+  plansOwn,
 }: {
   route: Route
   done: number
   total: number
   language: string
   copy: (typeof ROUTE_COPY)[RouteLanguage]
+  /** «Marşrut qur» is his: only then the film about it. */
+  plansOwn: boolean
 }) {
   // The bar above already says «Bugünkü marşrut»; said again here it was the
   // same words twice on one screen (owner's phone, build 396). A route with a
@@ -915,6 +919,7 @@ function RoutePathHead({
             {day.toLocaleDateString(language, { day: "numeric", month: "long" })}
           </Text>
         ) : null}
+        {plansOwn ? <HowToButton film="plan" /> : null}
       </View>
       {/* The bar that stood here is the day line itself now: the stops below
           fill in green as they are visited. The count stays in words. */}
@@ -1226,7 +1231,8 @@ function PointActionPanel({
       <View style={[styles.actionPanel, flushTop && styles.flushTop]}>
         <View style={styles.actionEyebrowRow}>
           <View style={styles.liveDot} />
-          <Text style={styles.actionEyebrow}>{copy.activeVisit}</Text>
+          <Text style={[styles.actionEyebrow, styles.actionEyebrowText]}>{copy.activeVisit}</Text>
+          <HowToButton film="visit" />
         </View>
         <Text style={styles.actionTitle}>{who.name}</Text>
         {who.place ? <Text style={styles.actionAddress}>{who.place}</Text> : null}
@@ -2490,6 +2496,8 @@ export default function RouteScreen() {
           }}
           tone="secondary"
         />
+        {/* No route yet is when the question comes up. */}
+        {canPlanOwnRoutes && !emptyError ? <HowToButton film="plan" /> : null}
       </View>
     </View>
   )
@@ -2601,7 +2609,7 @@ export default function RouteScreen() {
                   stood here pushed them a whole screen down; what those cards
                   asked for is the dock under the list now. */}
               {route
-                ? <RoutePathHead route={route} done={visitedPoints} total={totalPoints} language={i18n.language} copy={copy} />
+                ? <RoutePathHead route={route} done={visitedPoints} total={totalPoints} language={i18n.language} copy={copy} plansOwn={canPlanOwnRoutes} />
                 : emptyState}
             </View>
           </>
@@ -2821,6 +2829,7 @@ const styles = themed(() => StyleSheet.create({
   actionEmptyText: { color: fieldTheme.color.inkMuted, fontSize: 15, lineHeight: 21, textAlign: "center", maxWidth: 320 },
   actionEyebrowRow: { flexDirection: "row", alignItems: "center", gap: fieldTheme.space.sm },
   liveDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: fieldTheme.color.success },
+  actionEyebrowText: { flex: 1 },
   actionEyebrow: { color: fieldTheme.color.primaryStrong, fontSize: 12, fontWeight: "700", letterSpacing: 0.7 },
   staleVisitPanel: { borderColor: fieldTheme.color.danger },
   staleVisitEyebrow: { flex: 1, color: fieldTheme.color.danger },

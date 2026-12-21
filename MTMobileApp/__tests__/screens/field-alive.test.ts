@@ -174,7 +174,7 @@ describe("the greeting on a phone", () => {
   // The same evening: «значок уведомления думаю надо спустить к Yenilə».
   it("leaves the greeting its own line; the bell stands beside «Yenilə»", () => {
     const today = read("src/screens/today/TodayScreen.tsx")
-    const titleRow = today.slice(today.indexOf("<View style={styles.titleRow}>"), today.indexOf("<Text style={styles.date}>"))
+    const titleRow = today.slice(today.indexOf("<View style={styles.titleRow}>"), today.indexOf("<View style={styles.dateRow}>"))
     expect(titleRow).not.toContain("NotificationBell")
     const buttons = today.slice(today.indexOf("<View style={styles.headerButtons}>"))
     expect(buttons.indexOf('t("todayV2.refresh")')).toBeGreaterThan(-1)

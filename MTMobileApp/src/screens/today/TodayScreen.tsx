@@ -23,6 +23,8 @@ import { useNavigation, type NavigationProp } from "@react-navigation/native"
 import { useTranslation } from "react-i18next"
 import Icon from "react-native-vector-icons/Ionicons"
 import SyncStatusChip from "../../components/SyncStatusChip"
+import HowToButton from "../../components/how-to/HowToButton"
+import { workdayFilm } from "../../how-to/films"
 import StatusBarBand from "../../components/StatusBarBand"
 import LightScreenStatusBar from "../../components/LightScreenStatusBar"
 import NotificationBell from "../../components/NotificationBell"
@@ -597,6 +599,12 @@ export default function TodayScreen() {
       })
     : null
 
+  const howToFilm = workdayFilm({
+    hydrated: workdayHydrated,
+    open: workdayOpen || workdayStarting || workdayEnding,
+    finishedToday: Boolean(workdayFinishedToday),
+  })
+
   return (
     <View style={styles.screen}>
       <ScrollView
@@ -622,7 +630,10 @@ export default function TodayScreen() {
                   {t("todayV2.greeting", { name: agent?.name ?? "" })}
                 </Text>
               </View>
-              <Text style={styles.date}>{dateLabel}</Text>
+              <View style={styles.dateRow}>
+                <Text style={[styles.date, styles.dateText]}>{dateLabel}</Text>
+                {howToFilm ? <HowToButton film={howToFilm} /> : null}
+              </View>
             </View>
             <View style={[styles.headerActions, compactHeader && styles.headerActionsCompact]}>
               {compactHeader ? null : <NotificationBell />}
@@ -1165,6 +1176,8 @@ const styles = themed(() => StyleSheet.create({
     fontWeight: "700",
     letterSpacing: -0.3,
   },
+  dateRow: { flexDirection: "row", alignItems: "center", gap: fieldTheme.space.sm },
+  dateText: { flex: 1 },
   date: {
     color: fieldTheme.color.inkMuted,
     fontSize: 15,
