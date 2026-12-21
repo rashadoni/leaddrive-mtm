@@ -893,12 +893,15 @@ function RoutePathHead({
   total,
   language,
   copy,
+  plansOwn,
 }: {
   route: Route
   done: number
   total: number
   language: string
   copy: (typeof ROUTE_COPY)[RouteLanguage]
+  /** «Marşrut qur» is his: only then the film about it. */
+  plansOwn: boolean
 }) {
   // The bar above already says «Bugünkü marşrut»; said again here it was the
   // same words twice on one screen (owner's phone, build 396). A route with a
@@ -916,6 +919,7 @@ function RoutePathHead({
             {day.toLocaleDateString(language, { day: "numeric", month: "long" })}
           </Text>
         ) : null}
+        {plansOwn ? <HowToButton film="plan" /> : null}
       </View>
       {/* The bar that stood here is the day line itself now: the stops below
           fill in green as they are visited. The count stays in words. */}
@@ -1363,10 +1367,7 @@ function PointActionPanel({
 
   return (
     <View style={[styles.actionPanel, flushTop && styles.flushTop]}>
-      <View style={styles.actionEyebrowRow}>
-        <Text style={[styles.actionEyebrow, styles.actionEyebrowText]}>{isRecommended ? copy.nextStop : copy.selectedStop}</Text>
-        {visited || skipped ? null : <HowToButton film="visit" />}
-      </View>
+      <Text style={styles.actionEyebrow}>{isRecommended ? copy.nextStop : copy.selectedStop}</Text>
       <Text style={styles.actionTitle}>{who.name}</Text>
       {who.place ? <Text style={styles.actionAddress}>{who.place}</Text> : null}
       {/* The card that sends him there says it too (live check 2026-10-30). */}
@@ -2495,6 +2496,8 @@ export default function RouteScreen() {
           }}
           tone="secondary"
         />
+        {/* No route yet is when the question comes up. */}
+        {canPlanOwnRoutes && !emptyError ? <HowToButton film="plan" /> : null}
       </View>
     </View>
   )
@@ -2606,7 +2609,7 @@ export default function RouteScreen() {
                   stood here pushed them a whole screen down; what those cards
                   asked for is the dock under the list now. */}
               {route
-                ? <RoutePathHead route={route} done={visitedPoints} total={totalPoints} language={i18n.language} copy={copy} />
+                ? <RoutePathHead route={route} done={visitedPoints} total={totalPoints} language={i18n.language} copy={copy} plansOwn={canPlanOwnRoutes} />
                 : emptyState}
             </View>
           </>

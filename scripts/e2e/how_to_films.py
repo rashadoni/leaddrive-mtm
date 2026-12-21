@@ -55,7 +55,7 @@ def show(name, picture=None, back=False):
     film.until(f"{picture}: the film comes to its end", ended, 60)
     film.frame(f"{picture}-3-ended")
     tap(the("how-to-play")(film.dump()))
-    film.until(f"{picture}: it starts again", says("Dayandır"), 20)
+    film.until(f"{picture}: it starts again", lambda seen: the("how-to-film")(seen) and not the("how-to-play")(seen), 20)
     if back:
         shell("input keyevent 4")
     else:
@@ -93,81 +93,48 @@ def visit():
     film.PLACE = guide.CLINIC
     guide.go("Marşrut", "route-tab")
     time.sleep(4)
+    for who in ("", "Leyla", "Tural", "Aysel"):
+        if says("Ziyarəti aç")(film.dump()):
+            break
+        if not who:
+            continue
+        stop = find(says(who), 4)
+        if not stop:
+            continue
+        tap(stop)
+        time.sleep(3)
+        arrive = find(any_of(says("Gəldim — ziyarətə başla"), says("Artıq buradayam")), 4, 1560)
+        if arrive:
+            tap(arrive)
+            time.sleep(10)
+        film.frame(f"visit-{who}")
+        if says("Ziyarət davam edir")(film.dump()):
+            break
+        shell("input keyevent 4")
+        time.sleep(3)
     if says("Ziyarəti aç")(film.dump()):
         tap(says("Ziyarəti aç")(film.dump()))
         time.sleep(4)
-    else:
-        film.frame("visit-route")
-        for who in ("Leyla", "Tural", "Aysel"):
-            stop = find(says(who), 4)
-            if not stop:
-                continue
-            tap(stop)
-            time.sleep(3)
-            if the("how-to-visit")(film.dump()):
-                break
-            shell("input keyevent 4")
-            time.sleep(2)
-        else:
-            record(None, "visit: every stop of today is done", "no visit to look at")
-            return
-        show("visit", "visit-before")
-        arrive = find(any_of(says("Gəldim — ziyarətə başla"), says("Artıq buradayam")), 5, 1560)
-        if not arrive:
-            return
-        tap(arrive)
-        time.sleep(9)
-        film.frame("visit-arrived")
-        if says("Ziyarəti aç")(film.dump()):
-            tap(says("Ziyarəti aç")(film.dump()))
-            time.sleep(4)
-    if not says("Ziyarət davam edir")(film.dump()):
-        record(None, "visit: it did not start here", "too far, or waiting for the server")
-        return
-    show("visit", "visit-during", back=True)
+    film.until("visit: a visit goes on", says("Ziyarət davam edir"), 20)
+    show("visit", back=True)
     record(bool(find(says("Ziyarəti bitir"), 6, 1560)), "visit: the visit goes on after the film")
 
 
 def plan():
     guide.go("Marşrut", "route-tab")
-    tap(find(the("route-section-plan")))
-    film.until("plan: whom to visit", says("Kimə baş çəkəcəksiniz?"), 60)
     time.sleep(4)
-    chosen = find(says("Tural"), 7, 1190)
-    if chosen:
-        tap(chosen)
-        time.sleep(1.5)
-        for _ in range(8):
-            if the("how-to-plan")(film.dump()):
-                break
-            shell("input swipe 360 600 360 1100 400")
-            time.sleep(.8)
-    picked = says("müştəri seçilib")(film.dump())
     show("plan")
-    record(bool(picked) == bool(says("müştəri seçilib")(film.dump())), "plan: the chosen client is still chosen")
 
 
 def pin():
     guide.places()
-    for clinic in ("Bahar Klinikası", "Dəniz Klinikası", "Nümunə Poliklinikası"):
-        row = find(says(clinic), 5)
-        if not row:
-            continue
-        tap(row)
-        time.sleep(5)
-        way = find(any_of(the("location-fix-open"), the("location-fix-ask")), 6)
-        if way:
-            tap(way)
-            film.until("pin: the map", the("location-fix-map"), 90)
-            time.sleep(9)
-            show("pin")
-            return
-        shell("input keyevent 4")
-        time.sleep(2)
-    record(False, "pin: a clinic whose place can be changed")
+    tap(find(says("Nümunə Poliklinikası"), 5))
+    film.until("pin: the clinic's card", says("Əsas məlumatlar"), 60)
+    show("pin")
 
 
 def doctor():
+    """A half-filled form, and no network at all: the film is inside the app."""
     guide.people()
     tap(find(says("Həkim əlavə et")))
     film.until("doctor: the form", says("Ad və soyad"), 60)
@@ -175,9 +142,16 @@ def doctor():
     tap(field)
     base.type_text("Samir Nuriyev")
     base.hide_keyboard()
-    time.sleep(1)
-    show("doctor", back=True)
-    record(bool(says("Samir")(film.dump())), "doctor: the typed name is still there")
+    shell("svc wifi disable; svc data disable", check=False)
+    time.sleep(4)
+    gone = shell("ping -c 1 -W 2 8.8.8.8", check=False)
+    record(" 0% packet loss" not in gone, "doctor: the phone has no network")
+    try:
+        show("doctor", back=True)
+        record(bool(says("Samir")(film.dump())), "doctor: the typed name is still there")
+    finally:
+        shell("svc wifi enable; svc data enable", check=False)
+        time.sleep(12)
 
 
 def moved():
@@ -194,9 +168,8 @@ def moved():
 
 def task():
     guide.go("Tapşırıqlar", "tasks-tab")
-    film.until("task: the list", says("Həkimə yeni"), 60)
-    tap(find(says("Həkimə yeni"), 5))
-    time.sleep(4)
+    film.until("task: the list", the("tasks-order"), 60)
+    time.sleep(2)
     show("task")
 
 

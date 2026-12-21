@@ -74,7 +74,9 @@ describe("the film's window", () => {
 
   it("stops, goes on, and starts again after its end", () => {
     openFilm()
-    press("how-to-play")
+    // While it plays there is only the film and the cross, as on the approved mockup.
+    expect(find("how-to-play")).toBeUndefined()
+    press("how-to-picture")
     expect(film().props.playing).toBe(false)
     expect(words()).toContain("howTo.resume")
     press("how-to-play")
@@ -141,11 +143,11 @@ describe("the films in the app", () => {
 
   it.each([
     ["visit", "route/RouteScreen.tsx"],
-    ["plan", "planning/PlanningWorkspaceCore.android.tsx"],
-    ["pin", "base/RouteOrganizationLocationFixScreen.android.tsx"],
+    ["plan", "route/RouteScreen.tsx"],
+    ["pin", "base/RouteOrganizationDetailScreen.android.tsx"],
     ["doctor", "base/DoctorCreateRequestScreen.tsx"],
     ["moved", "base/RouteContactWorkplaceMoveScreen.android.tsx"],
-    ["task", "tasks/TaskDetailScreen.tsx"],
+    ["task", "tasks/TasksScreen.tsx"],
   ])("«%s» has its button on %s", (name, screen) => {
     expect(readFileSync(join(APP, "src/screens", screen), "utf8")).toContain(`<HowToButton film="${name}"`)
   })

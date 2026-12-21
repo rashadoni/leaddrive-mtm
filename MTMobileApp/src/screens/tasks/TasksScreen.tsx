@@ -35,6 +35,7 @@ import StatusBarBand from "../../components/StatusBarBand"
 import LightScreenStatusBar from "../../components/LightScreenStatusBar"
 import NotificationBell from "../../components/NotificationBell"
 import { fieldTheme, themed, useFieldColorScheme } from "../../theme/fieldTheme"
+import HowToButton from "../../components/how-to/HowToButton"
 import { isShortWindow } from "../../theme/layoutBreakpoints"
 import {
   TASK_FILTERS,
@@ -638,16 +639,19 @@ export default function TasksScreen() {
             )
           })}
         </View>
-        <Pressable
-          style={({ pressed }) => [styles.orderButton, inlineTools && styles.orderButtonInline, pressed && styles.pressed]}
-          onPress={() => setOrderSheet(true)}
-          accessibilityRole="button"
-          testID="tasks-order"
-        >
-          <Text style={styles.orderLabel}>{copy.orderLabel} </Text>
-          <Text style={styles.orderValue}>{copy.orders[order]}</Text>
-          <Icon name="chevron-down" size={16} color={fieldTheme.color.primaryStrong} />
-        </Pressable>
+        <View style={[styles.orderRow, inlineTools && styles.orderRowInline]}>
+          <Pressable
+            style={({ pressed }) => [styles.orderButton, inlineTools && styles.orderButtonInline, pressed && styles.pressed]}
+            onPress={() => setOrderSheet(true)}
+            accessibilityRole="button"
+            testID="tasks-order"
+          >
+            <Text style={styles.orderLabel}>{copy.orderLabel} </Text>
+            <Text style={styles.orderValue}>{copy.orders[order]}</Text>
+            <Icon name="chevron-down" size={16} color={fieldTheme.color.primaryStrong} />
+          </Pressable>
+          <HowToButton film="task" />
+        </View>
         </View>
       </View>
     </>
@@ -975,8 +979,10 @@ const styles = themed(() => StyleSheet.create({
   filterText: { flexShrink: 1, color: fieldTheme.color.ink, fontSize: 13, fontWeight: "700" },
   filterTextOn: { color: fieldTheme.color.primaryStrong, fontWeight: "900" },
   filterCount: { flexShrink: 0, color: fieldTheme.color.inkMuted, fontSize: 12, fontWeight: "700" },
-  orderButton: { minHeight: 48, flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 2, marginTop: 4 },
-  orderButtonInline: { marginTop: 0, maxWidth: "34%", flexShrink: 1, flexWrap: "wrap" },
+  orderRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  orderRowInline: { flexShrink: 1, maxWidth: "48%" },
+  orderButton: { flexShrink: 1, minHeight: 48, flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 2, marginTop: 4 },
+  orderButtonInline: { marginTop: 0, flexWrap: "wrap" },
   orderLabel: { color: fieldTheme.color.inkMuted, fontSize: 13 },
   orderValue: { color: fieldTheme.color.primaryStrong, fontSize: 13, fontWeight: "800" },
   groupHeader: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, paddingTop: fieldTheme.space.sm },

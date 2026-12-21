@@ -47,51 +47,58 @@ function HowToFilmWindow({ film, onClose }: { film: HowToFilm; onClose: () => vo
   const frame = filmFrame(room)
   const playing = state === "playing"
   return (
-    <Modal visible animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      <View testID="how-to-film" style={[styles.window, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12 }]}>
-        <View style={styles.heading}>
-          <Text style={styles.title} accessibilityRole="header" numberOfLines={2}>{t(`howTo.films.${film}`)}</Text>
-          <Pressable accessibilityRole="button" testID="how-to-close" hitSlop={6} onPress={onClose} style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
-            <Icon name="close" size={20} color={fieldTheme.color.ink} />
-            <Text style={styles.closeText}>{t("howTo.close")}</Text>
-          </Pressable>
-        </View>
+    <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+      <View testID="how-to-film" style={[styles.window, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("howTo.close")}
+          testID="how-to-close"
+          hitSlop={8}
+          onPress={onClose}
+          style={({ pressed }) => [styles.close, pressed && styles.pressed]}
+        >
+          <Icon name="close" size={26} color={fieldTheme.color.primaryStrong} />
+        </Pressable>
         <View
           style={styles.room}
           onLayout={({ nativeEvent: { layout } }) => setRoom({ width: layout.width, height: layout.height })}
         >
           {state === "failed" ? (
-            <Text style={styles.failed} accessibilityLiveRegion="polite">{t("howTo.failed")}</Text>
+            <View style={styles.failed}>
+              <Text style={styles.failedText} accessibilityLiveRegion="polite">{t("howTo.failed")}</Text>
+            </View>
           ) : frame.width > 0 ? (
-            <View style={[styles.frame, frame]}>
+            // A tap on the film stops it; it goes on by the button below.
+            <Pressable
+              testID="how-to-picture"
+              accessibilityRole="button"
+              accessibilityLabel={`${t(`howTo.films.${film}`)}. ${t(playing ? "howTo.pause" : "howTo.resume")}`}
+              onPress={() => setState(playing ? "paused" : "playing")}
+              style={[styles.frame, frame]}
+            >
               <HowToFilmView
                 film={HOW_TO_FILMS[film]}
                 playing={playing}
                 onFilmState={(event) => setState(event.nativeEvent.state)}
                 style={frame}
-                accessible
-                accessibilityLabel={t(`howTo.films.${film}`)}
               />
-            </View>
+            </Pressable>
           ) : null}
         </View>
-        {state === "failed" ? null : (
-          <Pressable
-            accessibilityRole="button"
-            testID="how-to-play"
-            onPress={() => setState(playing ? "paused" : "playing")}
-            style={({ pressed }) => [styles.play, !playing && styles.playFilled, pressed && styles.pressed]}
-          >
-            <Icon
-              name={playing ? "pause" : state === "ended" ? "refresh" : "play"}
-              size={20}
-              color={playing ? fieldTheme.color.primaryStrong : fieldTheme.color.onColor}
-            />
-            <Text style={[styles.playText, !playing && styles.playTextFilled]}>
-              {t(playing ? "howTo.pause" : state === "ended" ? "howTo.again" : "howTo.resume")}
-            </Text>
-          </Pressable>
-        )}
+        {/* The place is kept while the film plays, so the picture does not jump. */}
+        <View style={styles.below}>
+          {playing || state === "failed" ? null : (
+            <Pressable
+              accessibilityRole="button"
+              testID="how-to-play"
+              onPress={() => setState("playing")}
+              style={({ pressed }) => [styles.play, pressed && styles.pressed]}
+            >
+              <Icon name={state === "ended" ? "refresh" : "play"} size={20} color={fieldTheme.color.primaryStrong} />
+              <Text style={styles.playText}>{t(state === "ended" ? "howTo.again" : "howTo.resume")}</Text>
+            </Pressable>
+          )}
+        </View>
       </View>
     </Modal>
   )
@@ -114,36 +121,14 @@ const styles = themed(() => StyleSheet.create({
   },
   pillOnDark: { borderColor: fieldTheme.color.surface },
   pillText: { color: fieldTheme.color.primaryStrong, fontSize: 14, fontWeight: "900" },
-  window: { flex: 1, paddingHorizontal: 16, gap: 10, backgroundColor: fieldTheme.color.canvas },
-  heading: { flexDirection: "row", alignItems: "center", gap: 12 },
-  title: { flex: 1, color: fieldTheme.color.ink, fontSize: 20, lineHeight: 26, fontWeight: "900" },
-  close: {
-    minHeight: 44,
-    paddingLeft: 11,
-    paddingRight: 15,
-    borderRadius: fieldTheme.radius.pill,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    backgroundColor: fieldTheme.color.surfaceStrong,
-  },
-  closeText: { color: fieldTheme.color.ink, fontSize: 15, fontWeight: "800" },
+  window: { flex: 1, paddingHorizontal: 16, gap: 8, backgroundColor: "rgba(8, 18, 15, 0.78)" },
+  close: { width: 44, height: 44, borderRadius: 22, alignSelf: "flex-end", alignItems: "center", justifyContent: "center", backgroundColor: fieldTheme.color.surface },
   room: { flex: 1, alignItems: "center", justifyContent: "center" },
-  frame: { overflow: "hidden", borderRadius: 18, backgroundColor: fieldTheme.color.surfaceStrong },
-  failed: { color: fieldTheme.color.inkMuted, fontSize: 15, lineHeight: 21, textAlign: "center", paddingHorizontal: 24 },
-  play: {
-    minHeight: 50,
-    borderRadius: fieldTheme.radius.md,
-    borderWidth: 1,
-    borderColor: fieldTheme.color.primaryStrong,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    backgroundColor: fieldTheme.color.surface,
-  },
-  playFilled: { backgroundColor: fieldTheme.color.primaryStrong },
+  frame: { overflow: "hidden", borderRadius: 14, backgroundColor: fieldTheme.color.surfaceStrong },
+  failed: { padding: 24, borderRadius: 14, backgroundColor: fieldTheme.color.surface },
+  failedText: { color: fieldTheme.color.ink, fontSize: 15, lineHeight: 21, textAlign: "center" },
+  below: { height: 52, alignItems: "center", justifyContent: "center" },
+  play: { minHeight: 48, paddingHorizontal: 22, borderRadius: fieldTheme.radius.pill, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: fieldTheme.color.surface },
   playText: { color: fieldTheme.color.primaryStrong, fontSize: 16, fontWeight: "900" },
-  playTextFilled: { color: fieldTheme.color.onColor },
   pressed: { opacity: 0.8 },
 }))

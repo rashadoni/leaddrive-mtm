@@ -46,6 +46,7 @@ import { useBootstrapStore } from "../../store/bootstrap"
 import { useLocationFixStore } from "../../store/location-fixes"
 import { openStateAt, openStateText, toHoursRequest, type HoursRequest } from "./organization-hours-model"
 import { fieldTheme, themed } from "../../theme/fieldTheme"
+import HowToButton from "../../components/how-to/HowToButton"
 import LightScreenStatusBar from "../../components/LightScreenStatusBar"
 import { isExpandedTabletWidth, LAYOUT_TOUCH_TARGETS } from "../../theme/layoutBreakpoints"
 import { statusLabel } from "../../lib/status-labels"
@@ -309,12 +310,13 @@ function formatVisitDate(value: string | undefined, locale: string, fallback: st
   return date.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })
 }
 
-function Section({ title, children, count }: { title: string; children: React.ReactNode; count?: number }) {
+function Section({ title, children, count, action }: { title: string; children: React.ReactNode; count?: number; action?: React.ReactNode }) {
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeading}>
         <Text style={styles.sectionTitle}>{title}</Text>
         {typeof count === "number" ? <View style={styles.countPill}><Text style={styles.countText}>{count}</Text></View> : null}
+        {action}
       </View>
       {children}
     </View>
@@ -575,7 +577,7 @@ export default function RouteOrganizationDetailScreen() {
         <Text style={styles.scopeText}>{contactsEnabled ? copy.routeOnly : copy.routeOnlyPlaces}</Text>
       </View>
 
-      <Section title={copy.essentials}>
+      <Section title={copy.essentials} action={mayFixLocation ? <HowToButton film="pin" /> : null}>
         <DataRow icon="location-outline" label={copy.address} value={address ?? copy.unknown} />
         <DataRow icon="person-outline" label={copy.contactPerson} value={detail.contactPerson ?? copy.unknown} />
         <DataRow icon="call-outline" label={copy.phone} value={detail.phone ?? copy.unknown} />

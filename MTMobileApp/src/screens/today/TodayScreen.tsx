@@ -630,7 +630,10 @@ export default function TodayScreen() {
                   {t("todayV2.greeting", { name: agent?.name ?? "" })}
                 </Text>
               </View>
-              <Text style={styles.date}>{dateLabel}</Text>
+              <View style={styles.dateRow}>
+                <Text style={[styles.date, styles.dateText]}>{dateLabel}</Text>
+                {howToFilm ? <HowToButton film={howToFilm} /> : null}
+              </View>
             </View>
             <View style={[styles.headerActions, compactHeader && styles.headerActionsCompact]}>
               {compactHeader ? null : <NotificationBell />}
@@ -692,28 +695,25 @@ export default function TodayScreen() {
                               : "todayV2.dayNotStarted")}
                   </Text>
                 </View>
-                <View style={styles.workdayBodyRow}>
-                  <Text style={[styles.workdayBody, styles.workdayBodyText]}>
-                    {!workdayHydrated
-                      ? t("todayV2.dayCheckingBody")
-                      : workdayStarting
-                        ? t("todayV2.dayStartingBody")
-                          : workdayEnding
-                            ? t("todayV2.dayEndingBody")
-                            : workdayPaused
-                              ? (pausedSince
-                                ? t("todayV2.dayPausedSince", { time: pausedSince })
-                                : t("todayV2.dayPausedBody"))
-                            : workdayActive && startedAt
-                            ? (startedOn
-                              ? t("todayV2.dayStartedOnAt", { date: startedOn, time: startedAt })
-                              : t("todayV2.dayStartedAt", { time: startedAt }))
-                            : workdayFinishedToday
-                              ? t(workdayReturnable ? "todayV2.dayFinishedReturn" : "todayV2.dayFinishedAt", { time: finishedAt ?? "" })
-                              : t("todayV2.dayStartHint")}
-                  </Text>
-                  {howToFilm ? <HowToButton film={howToFilm} /> : null}
-                </View>
+                <Text style={styles.workdayBody}>
+                  {!workdayHydrated
+                    ? t("todayV2.dayCheckingBody")
+                    : workdayStarting
+                      ? t("todayV2.dayStartingBody")
+                        : workdayEnding
+                          ? t("todayV2.dayEndingBody")
+                          : workdayPaused
+                            ? (pausedSince
+                              ? t("todayV2.dayPausedSince", { time: pausedSince })
+                              : t("todayV2.dayPausedBody"))
+                          : workdayActive && startedAt
+                          ? (startedOn
+                            ? t("todayV2.dayStartedOnAt", { date: startedOn, time: startedAt })
+                            : t("todayV2.dayStartedAt", { time: startedAt }))
+                          : workdayFinishedToday
+                            ? t(workdayReturnable ? "todayV2.dayFinishedReturn" : "todayV2.dayFinishedAt", { time: finishedAt ?? "" })
+                            : t("todayV2.dayStartHint")}
+                </Text>
                 {workdayReturnRefused ? (
                   <Text style={styles.inlineError}>
                     {t(workdayReturnRefused === "locked" ? "todayV2.returnLocked" : "todayV2.returnNotToday")}
@@ -1176,6 +1176,8 @@ const styles = themed(() => StyleSheet.create({
     fontWeight: "700",
     letterSpacing: -0.3,
   },
+  dateRow: { flexDirection: "row", alignItems: "center", gap: fieldTheme.space.sm },
+  dateText: { flex: 1 },
   date: {
     color: fieldTheme.color.inkMuted,
     fontSize: 15,
@@ -1273,8 +1275,6 @@ const styles = themed(() => StyleSheet.create({
     lineHeight: 23,
     fontWeight: "700",
   },
-  workdayBodyRow: { flexDirection: "row", alignItems: "center", gap: fieldTheme.space.md },
-  workdayBodyText: { flex: 1 },
   workdayBody: {
     color: fieldTheme.color.inkMuted,
     fontSize: 14,

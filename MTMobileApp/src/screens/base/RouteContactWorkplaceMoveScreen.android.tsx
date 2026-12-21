@@ -160,19 +160,19 @@ export default function RouteContactWorkplaceMoveScreen() {
   return (
     <KeyboardAvoidingView style={styles.root}>
       <View style={[styles.header, { paddingTop: headerTop }]}>
-        <View style={styles.headerRow}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("workplaceMove.back")}
-            onPress={() => navigation.goBack()}
-            style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-          >
-            <Icon name="arrow-back" size={21} color={fieldTheme.color.onColor} />
-            <Text style={styles.backText}>{t("workplaceMove.back")}</Text>
-          </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("workplaceMove.back")}
+          onPress={() => navigation.goBack()}
+          style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+        >
+          <Icon name="arrow-back" size={21} color={fieldTheme.color.onColor} />
+          <Text style={styles.backText}>{t("workplaceMove.back")}</Text>
+        </Pressable>
+        <View style={styles.titleRow}>
+          <Text style={[styles.title, styles.titleText]} numberOfLines={2}>{t("workplaceMove.title")}</Text>
           <HowToButton film="moved" onDark />
         </View>
-        <Text style={styles.title} numberOfLines={2}>{t("workplaceMove.title")}</Text>
       </View>
 
       {loading ? (
@@ -265,10 +265,11 @@ export default function RouteContactWorkplaceMoveScreen() {
 const styles = themed(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: fieldTheme.color.canvas },
   header: { paddingHorizontal: fieldTheme.space.lg, paddingBottom: fieldTheme.space.lg, backgroundColor: fieldTheme.color.primaryStrong },
-  headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   backButton: { alignSelf: "flex-start", minHeight: 44, flexDirection: "row", alignItems: "center", gap: 7, paddingRight: fieldTheme.space.md },
   backText: { color: fieldTheme.color.onColor, fontSize: 14, fontWeight: "800" },
-  title: { color: fieldTheme.color.onColor, fontSize: 23, lineHeight: 29, fontWeight: "900", marginTop: fieldTheme.space.sm },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: fieldTheme.space.sm, marginTop: fieldTheme.space.sm },
+  titleText: { flex: 1 },
+  title: { color: fieldTheme.color.onColor, fontSize: 23, lineHeight: 29, fontWeight: "900" },
   state: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, paddingHorizontal: 24 },
   stateText: { color: fieldTheme.color.ink, fontSize: 15, lineHeight: 21, fontWeight: "700", textAlign: "center" },
   retry: { minHeight: 44, justifyContent: "center", paddingHorizontal: 18, borderRadius: 14, backgroundColor: fieldTheme.color.primary },

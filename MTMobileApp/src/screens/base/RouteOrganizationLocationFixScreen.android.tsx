@@ -22,7 +22,6 @@ import { useBootstrapStore } from "../../store/bootstrap"
 import { useLocationFixStore } from "../../store/location-fixes"
 import { useLocationPickStore } from "../../store/location-picks"
 import { fieldTheme, themed } from "../../theme/fieldTheme"
-import HowToButton from "../../components/how-to/HowToButton"
 import { CARTO_TILE_WEBVIEW_ORIGINS } from "../maps/carto-tiles"
 import { buildLocationFixMapDocument } from "./organization-location-fix-map"
 import {
@@ -393,18 +392,15 @@ export default function RouteOrganizationLocationFixScreen() {
   return (
     <KeyboardAvoidingView style={styles.root}>
       <View style={[styles.header, { paddingTop: headerTop }]}>
-        <View style={styles.headerRow}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={copy.back}
-            onPress={() => navigation.goBack()}
-            style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-          >
-            <Icon name="arrow-back" size={21} color={fieldTheme.color.onColor} />
-            <Text style={styles.backText}>{copy.back}</Text>
-          </Pressable>
-          <HowToButton film="pin" onDark />
-        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={copy.back}
+          onPress={() => navigation.goBack()}
+          style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+        >
+          <Icon name="arrow-back" size={21} color={fieldTheme.color.onColor} />
+          <Text style={styles.backText}>{copy.back}</Text>
+        </Pressable>
         <Text style={styles.title} numberOfLines={2}>{advance ? copy.advanceTitle : copy.title}</Text>
         <Text style={styles.subtitle} numberOfLines={1}>{name || ""}</Text>
       </View>
@@ -558,7 +554,6 @@ export default function RouteOrganizationLocationFixScreen() {
 const styles = themed(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: fieldTheme.color.canvas },
   header: { paddingHorizontal: fieldTheme.space.lg, paddingBottom: fieldTheme.space.md, backgroundColor: fieldTheme.color.primaryStrong },
-  headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   backButton: { alignSelf: "flex-start", minHeight: 44, flexDirection: "row", alignItems: "center", gap: 7, paddingRight: fieldTheme.space.md },
   backText: { color: fieldTheme.color.onColor, fontSize: 14, fontWeight: "800" },
   title: { color: fieldTheme.color.onColor, fontSize: 21, lineHeight: 27, fontWeight: "900", marginTop: fieldTheme.space.xs },
