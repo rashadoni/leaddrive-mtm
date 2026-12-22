@@ -11,9 +11,9 @@ on:
   workflow_dispatch:
     inputs:
       walk:
-        description: What to walk - a shelf in a visit, or a client's order (scripts/e2e/order_walk.py), the guides for agents (scripts/e2e/guide_films.py), or the button that shows them (scripts/e2e/how_to_films.py).
+        description: What to walk - a shelf in a visit, or a client's order (scripts/e2e/order_walk.py), the guides for agents (scripts/e2e/guide_films.py), or the button that shows them (scripts/e2e/how_to_films.py), or the sign-in by number or email (scripts/e2e/login_choice.py).
         type: choice
-        options: [planogram_visit, order_walk, guide_films, how_to_films]
+        options: [planogram_visit, order_walk, guide_films, how_to_films, login_choice]
         default: planogram_visit
       films:
         description: guide_films and how_to_films - which guides, comma separated (day, visit, pin, moved, doctor, plan, tasks, end); empty films all.
