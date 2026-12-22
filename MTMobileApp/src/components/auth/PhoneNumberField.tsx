@@ -4,7 +4,7 @@ import { FlatList, Modal, Pressable, StyleSheet, TextInput, View } from "react-n
 import { useTranslation } from "react-i18next"
 import Icon from "react-native-vector-icons/Ionicons"
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context"
-import { fieldTheme, themed } from "../../theme/fieldTheme"
+import { fieldTheme, themed, useFieldColorScheme } from "../../theme/fieldTheme"
 import { LAYOUT_TOUCH_TARGETS } from "../../theme/layoutBreakpoints"
 import {
   countryOfNumber,
@@ -31,7 +31,7 @@ import {
 export default function PhoneNumberField({
   value,
   onChange,
-  testID,
+  fieldId,
   label,
   invalid,
   editable = true,
@@ -41,8 +41,11 @@ export default function PhoneNumberField({
 }: {
   value: PhoneValue
   onChange: (next: PhoneValue) => void
-  /** The number's own input; the country button is `<testID>-country`. */
-  testID: string
+  /**
+   * The test id of the number's own input; the country button is `<fieldId>-country`.
+   * Not `testID`: on the component itself it would be found before the input.
+   */
+  fieldId: string
   label: string
   invalid?: boolean
   editable?: boolean
@@ -79,7 +82,7 @@ export default function PhoneNumberField({
     <>
       <View style={[styles.wrap, invalid && styles.wrapError]}>
         <Pressable
-          testID={`${testID}-country`}
+          testID={`${fieldId}-country`}
           accessibilityRole="button"
           accessibilityLabel={`${t("auth.country")}: ${country.names[lang]} +${country.dial}`}
           onPress={() => setPicking(true)}
@@ -92,7 +95,7 @@ export default function PhoneNumberField({
         </Pressable>
         <View style={styles.divider} />
         <TextInput
-          testID={testID}
+          testID={fieldId}
           style={styles.input}
           value={shown}
           onChangeText={type}
@@ -109,15 +112,15 @@ export default function PhoneNumberField({
         />
         <View style={styles.count} accessibilityLabel={t("auth.phoneDigitsCount", { have: value.digits.length, need: country.min })}>
           {complete ? (
-            <Icon testID={`${testID}-complete`} name="checkmark-circle" size={20} color={fieldTheme.color.success} />
+            <Icon testID={`${fieldId}-complete`} name="checkmark-circle" size={20} color={fieldTheme.color.success} />
           ) : (
-            <Text testID={`${testID}-count`} style={styles.countText}>{value.digits.length}/{country.min}</Text>
+            <Text testID={`${fieldId}-count`} style={styles.countText}>{value.digits.length}/{country.min}</Text>
           )}
         </View>
       </View>
       {picking ? (
         <CountryList
-          testID={testID}
+          listId={fieldId}
           chosen={country.iso}
           onPick={(picked) => {
             setPicking(false)
@@ -131,7 +134,7 @@ export default function PhoneNumberField({
 }
 
 /** Its own provider: inside a Modal the app's insets read 0 (the cross under the clock, 2026-12-21). */
-function CountryList(props: { testID: string; chosen: string; onPick: (country: PhoneCountry) => void; onClose: () => void }) {
+function CountryList(props: { listId: string; chosen: string; onPick: (country: PhoneCountry) => void; onClose: () => void }) {
   return (
     <Modal visible animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={props.onClose}>
       <SafeAreaProvider>
@@ -141,19 +144,20 @@ function CountryList(props: { testID: string; chosen: string; onPick: (country: 
   )
 }
 
-function CountrySheet({ testID, chosen, onPick, onClose }: { testID: string; chosen: string; onPick: (country: PhoneCountry) => void; onClose: () => void }) {
+function CountrySheet({ listId, chosen, onPick, onClose }: { listId: string; chosen: string; onPick: (country: PhoneCountry) => void; onClose: () => void }) {
   const { t, i18n } = useTranslation()
   const lang = phoneLang(i18n?.language)
   const insets = useSafeAreaInsets()
+  const colorScheme = useFieldColorScheme()
   const [query, setQuery] = useState("")
   const found = useMemo(() => searchCountries(query, lang), [query, lang])
 
   return (
-    <View testID={`${testID}-country-list`} style={[styles.sheet, { paddingTop: insets.top + fieldTheme.space.md, paddingBottom: insets.bottom }]}>
+    <View testID={`${listId}-country-list`} style={[styles.sheet, { paddingTop: insets.top + fieldTheme.space.md, paddingBottom: insets.bottom }]}>
       <View style={styles.sheetHead}>
         <Text style={styles.sheetTitle}>{t("auth.countryTitle")}</Text>
         <Pressable
-          testID={`${testID}-country-close`}
+          testID={`${listId}-country-close`}
           accessibilityRole="button"
           accessibilityLabel={t("auth.countryClose")}
           onPress={onClose}
@@ -165,7 +169,7 @@ function CountrySheet({ testID, chosen, onPick, onClose }: { testID: string; cho
       <View style={styles.search}>
         <Icon name="search" size={19} color={fieldTheme.color.inkMuted} />
         <TextInput
-          testID={`${testID}-country-search`}
+          testID={`${listId}-country-search`}
           style={styles.searchInput}
           value={query}
           onChangeText={setQuery}
@@ -178,12 +182,13 @@ function CountrySheet({ testID, chosen, onPick, onClose }: { testID: string; cho
       </View>
       <FlatList
         data={found}
+        extraData={[colorScheme, chosen]}
         keyExtractor={(country) => country.iso}
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={<Text style={styles.none}>{t("auth.countryNone")}</Text>}
         renderItem={({ item }) => (
           <Pressable
-            testID={`${testID}-country-${item.iso}`}
+            testID={`${listId}-country-${item.iso}`}
             accessibilityRole="button"
             accessibilityState={{ selected: item.iso === chosen }}
             onPress={() => onPick(item)}

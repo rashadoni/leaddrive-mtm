@@ -258,7 +258,7 @@ export default function LoginScreen({ serverDomain, companyName, onSwitchServer,
               <>
               <Text style={styles.label}>{t("auth.phoneLabel")}</Text>
               <PhoneNumberField
-                testID="login-phone"
+                fieldId="login-phone"
                 label={t("auth.phoneLabel")}
                 value={phone}
                 onChange={(next) => {

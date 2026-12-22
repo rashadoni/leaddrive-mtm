@@ -213,7 +213,7 @@ export default function LoginCodeFlow({ initialPhone, onCancel, purpose = "reset
           <Text style={[styles.body, purpose === "first" && styles.bodyFirst]}>{t(purpose === "first" ? "auth.firstBody" : "auth.resetBody")}</Text>
           <Text style={styles.label}>{t("auth.codePhoneLabel")}</Text>
           <PhoneNumberField
-            testID="login-code-phone"
+            fieldId="login-code-phone"
             label={t("auth.codePhoneLabel")}
             value={phoneValue}
             onChange={(next) => { setPhoneValue(next); setChallengeId(undefined); if (error) setError(null) }}
