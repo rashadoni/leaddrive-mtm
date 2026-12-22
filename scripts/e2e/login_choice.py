@@ -47,15 +47,16 @@ def enter():
     record(base.has_text(seen, "+994"), "Azerbaijan is chosen: +994")
 
     tap(base.by_id(film.dump(), "login-phone"))
-    base.type_text("0501234")
+    base.type_text("05012345")
     seen = look("3-typing")
-    record(base.has_text(seen, "50 123 4"), "The digits are grouped as the number is said")
+    record(base.has_text(seen, "50 123 45"), "«050…» loses its 0, the digits are grouped as the number is said")
     record(base.has_text(seen, "7/9"), "…and counted: 7 of 9")
 
     tap(base.by_id(film.dump(), "login-submit"))
     time.sleep(1)
     seen = look("4-short-number")
-    record(any("9 rəqəm" in (n.get("text") or "") for n in seen), "A short number is refused in words, before the server")
+    problem = base.by_id(seen, "login-phone-problem")
+    record(bool(problem) and "9 rəqəm" in problem.get("text", ""), "A short number is refused in words, right under the field, before the server")
 
     tap(base.by_id(film.dump(), "login-phone-country"))
     film.until("The country list opens", the("login-phone-country-list"), 20)

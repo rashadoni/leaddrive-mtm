@@ -140,7 +140,10 @@ describe("signing in by number or by email", () => {
     await type(tree, "login-password", "Fictional-Pass-2026!")
     await press(tree, "login-submit")
     expect(mockLogin).not.toHaveBeenCalled()
-    expect(texts(tree.root).join(" ")).toContain('auth.phoneShort {"need":9,"have":7}')
+    // Right under the field: the box over the button would be pushed off a small screen.
+    expect(texts(byTestId(tree, "login-phone-problem")).join("")).toBe('auth.phoneShort {"need":9,"have":7}')
+    await type(tree, "login-phone", "50 111 22 3")
+    expect(has(tree, "login-phone-problem")).toBe(false)
   })
 
   it("takes a backspace over the space between groups as the digit before it", async () => {

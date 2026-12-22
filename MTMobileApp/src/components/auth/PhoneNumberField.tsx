@@ -34,6 +34,7 @@ export default function PhoneNumberField({
   fieldId,
   label,
   invalid,
+  problem,
   editable = true,
   autoFocus,
   returnKeyType,
@@ -48,6 +49,8 @@ export default function PhoneNumberField({
   fieldId: string
   label: string
   invalid?: boolean
+  /** Said right under the field (a short number), not in a box the keyboard and the button push off the screen. */
+  problem?: string | null
   editable?: boolean
   autoFocus?: boolean
   returnKeyType?: "go" | "send" | "next" | "done"
@@ -80,7 +83,7 @@ export default function PhoneNumberField({
 
   return (
     <>
-      <View style={[styles.wrap, invalid && styles.wrapError]}>
+      <View style={[styles.wrap, (invalid || Boolean(problem)) && styles.wrapError]}>
         <Pressable
           testID={`${fieldId}-country`}
           accessibilityRole="button"
@@ -118,6 +121,12 @@ export default function PhoneNumberField({
           )}
         </View>
       </View>
+      {problem ? (
+        <View style={styles.problem} accessibilityLiveRegion="polite">
+          <Icon name="alert-circle" size={17} color={fieldTheme.color.danger} />
+          <Text testID={`${fieldId}-problem`} style={styles.problemText}>{problem}</Text>
+        </View>
+      ) : null}
       {picking ? (
         <CountryList
           listId={fieldId}
@@ -229,6 +238,8 @@ const styles = themed(() => StyleSheet.create({
   divider: { width: 1, alignSelf: "stretch", marginVertical: 12, backgroundColor: fieldTheme.color.border },
   input: { flex: 1, minHeight: 54, paddingHorizontal: fieldTheme.space.md, color: fieldTheme.color.ink, fontSize: 17, letterSpacing: 0.5 },
   count: { minWidth: 44, alignItems: "center", justifyContent: "center", paddingRight: fieldTheme.space.md },
+  problem: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
+  problemText: { flex: 1, color: fieldTheme.color.danger, fontSize: 13, fontWeight: "700" },
   countText: { color: fieldTheme.color.inkMuted, fontSize: 13, fontWeight: "800" },
   sheet: { flex: 1, backgroundColor: fieldTheme.color.canvas, paddingHorizontal: fieldTheme.space.lg },
   sheetHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: fieldTheme.space.md },

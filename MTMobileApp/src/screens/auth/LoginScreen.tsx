@@ -42,6 +42,7 @@ export default function LoginScreen({ serverDomain, companyName, onSwitchServer,
   const [method, setMethod] = useState<"phone" | "email">("phone")
   const [email, setEmail] = useState("")
   const [phone, setPhone] = useState<PhoneValue>({ iso: DEFAULT_PHONE_COUNTRY, digits: "" })
+  const [phoneProblem, setPhoneProblem] = useState<string | null>(null)
   // Owner, 2026-10-17: «регистрация или вход» — two tabs, so the WhatsApp way
   // in is no longer below the fold. A phone that remembers a number opens on
   // «Вход»; a new one on «Первый вход».
@@ -87,6 +88,7 @@ export default function LoginScreen({ serverDomain, companyName, onSwitchServer,
   const openMethod = (next: "phone" | "email") => {
     setMethod(next)
     setError(null)
+    setPhoneProblem(null)
     clearRevokedReason()
   }
   const codePhone = phoneE164(phone)
@@ -94,7 +96,8 @@ export default function LoginScreen({ serverDomain, companyName, onSwitchServer,
   const handleLogin = async () => {
     if (loading) return
     if (method === "phone" && phone.digits && !isPhoneComplete(phone)) {
-      setError(t("auth.phoneShort", { need: phoneCountry(phone.iso).min, have: phone.digits.length }))
+      setError(null)
+      setPhoneProblem(t("auth.phoneShort", { need: phoneCountry(phone.iso).min, have: phone.digits.length }))
       return
     }
     const identifier = method === "email" ? email.trim().toLowerCase() : phoneE164(phone)
@@ -254,19 +257,21 @@ export default function LoginScreen({ serverDomain, companyName, onSwitchServer,
                 ))}
               </View>
 
+              {/* The chosen way names the field: no second label over it (the button stays above the fold). */}
               {method === "phone" ? (
               <>
-              <Text style={styles.label}>{t("auth.phoneLabel")}</Text>
               <PhoneNumberField
                 fieldId="login-phone"
                 label={t("auth.phoneLabel")}
                 value={phone}
                 onChange={(next) => {
                   setPhone(next)
+                  setPhoneProblem(null)
                   if (error) setError(null)
                   if (revokedReason) clearRevokedReason()
                 }}
                 invalid={Boolean(error) && !isPhoneComplete(phone)}
+                problem={phoneProblem}
                 editable={!loading}
                 autoFocus
                 returnKeyType="next"
@@ -274,7 +279,6 @@ export default function LoginScreen({ serverDomain, companyName, onSwitchServer,
               </>
               ) : (
               <>
-              <Text style={styles.label}>{t("auth.email")}</Text>
               <View style={[styles.inputWrap, error && !email.trim() && styles.inputWrapError]}>
                 <Icon name="mail-outline" size={21} color={fieldTheme.color.inkMuted} />
                 <TextInput
@@ -576,7 +580,7 @@ const styles = themed(() => StyleSheet.create({
   tabOn: { backgroundColor: fieldTheme.color.surface, shadowColor: fieldTheme.color.ink, shadowOpacity: 0.1, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
   tabText: { color: fieldTheme.color.inkMuted, fontSize: 15, fontWeight: "800" },
   tabTextOn: { color: fieldTheme.color.ink },
-  methods: { flexDirection: "row", gap: fieldTheme.space.sm, marginTop: fieldTheme.space.xs },
+  methods: { flexDirection: "row", gap: fieldTheme.space.sm, marginTop: fieldTheme.space.xs, marginBottom: fieldTheme.space.md },
   method: {
     flex: 1,
     minHeight: LAYOUT_TOUCH_TARGETS.compact,
