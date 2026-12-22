@@ -113,6 +113,8 @@ export default function PhoneNumberField({
           onSubmitEditing={onSubmitEditing}
           accessibilityLabel={label}
         />
+        {/* Empty, the example says the format; the count beside it only cut the example short (720 px). */}
+        {value.digits ? (
         <View style={styles.count} accessibilityLabel={t("auth.phoneDigitsCount", { have: value.digits.length, need: country.min })}>
           {complete ? (
             <Icon testID={`${fieldId}-complete`} name="checkmark-circle" size={20} color={fieldTheme.color.success} />
@@ -120,6 +122,7 @@ export default function PhoneNumberField({
             <Text testID={`${fieldId}-count`} style={styles.countText}>{value.digits.length}/{country.min}</Text>
           )}
         </View>
+        ) : null}
       </View>
       {problem ? (
         <View style={styles.problem} accessibilityLiveRegion="polite">

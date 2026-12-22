@@ -125,6 +125,8 @@ describe("signing in by number or by email", () => {
     expect(byTestId(tree, "login-method-phone").props.accessibilityState).toEqual({ selected: true })
     expect(has(tree, "login-email")).toBe(false)
     expect(texts(byTestId(tree, "login-phone-country")).join("")).toContain("+994")
+    // Empty, the example is the format: no «0/9» to cut it short.
+    expect(has(tree, "login-phone-count")).toBe(false)
     await type(tree, "login-phone", "050 111 22 33")
     expect(byTestId(tree, "login-phone").props.value).toBe("50 111 22 33")
     expect(has(tree, "login-phone-complete")).toBe(true)
