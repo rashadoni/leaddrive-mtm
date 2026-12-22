@@ -87,4 +87,4 @@ name: Field employee reads the five tabs and the route month without starting wo
     id: guide-spot-tab.Today
 - assertVisible: ${output.copy.route}
 - assertNotVisible:
-    id: login-email
+    id: login-password

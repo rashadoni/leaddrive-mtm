@@ -63,7 +63,7 @@ name: Field manager reads the team and planning without publishing or messaging
 - tapOn:
     id: guide-spot-tab.Approvals
 - assertNotVisible:
-    id: login-email
+    id: login-password
 - tapOn:
     id: guide-spot-tab.More
 - assertVisible: ${output.managerName}

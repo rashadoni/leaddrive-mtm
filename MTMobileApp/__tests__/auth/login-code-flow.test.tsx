@@ -64,9 +64,11 @@ describe("signing in with a code from WhatsApp", () => {
   it("walks from the number to the code to one's own password, in the app's language", async () => {
     const { tree } = await render("+994 50 123 45 67")
     expect(has(tree, "login-code-step-phone")).toBe(true)
-    expect(byTestId(tree, "login-code-phone").props.value).toBe("+994 50 123 45 67")
+    // The country beside the field, the number's own digits in it, as they are said.
+    expect(textsOf(byTestId(tree, "login-code-phone-country")).join("")).toContain("+994")
+    expect(byTestId(tree, "login-code-phone").props.value).toBe("50 123 45 67")
     await press(tree, "login-code-send")
-    expect(mockRequest).toHaveBeenCalledWith("+994 50 123 45 67", "ru")
+    expect(mockRequest).toHaveBeenCalledWith("+994501234567", "ru")
 
     expect(has(tree, "login-code-step-code")).toBe(true)
     expect(textsOf(tree.root).join(" ")).toContain('auth.codeEnterBody {"phone":"+994 50 ••• 45 67"}')
@@ -79,7 +81,7 @@ describe("signing in with a code from WhatsApp", () => {
     await type(tree, "login-code-input", "48 29 13 7")
     expect(byTestId(tree, "login-code-input").props.value).toBe("482913")
     await press(tree, "login-code-confirm")
-    expect(mockVerify).toHaveBeenCalledWith("+994 50 123 45 67", "482913", "fixture-challenge")
+    expect(mockVerify).toHaveBeenCalledWith("+994501234567", "482913", "fixture-challenge")
 
     expect(has(tree, "login-code-step-password")).toBe(true)
     await type(tree, "login-code-newPassword", "Fictional-Pass-2026!")
@@ -108,12 +110,18 @@ describe("signing in with a code from WhatsApp", () => {
     expect(textsOf(tree.root).join(" ")).toContain("auth.commonPasswordBody")
   })
 
-  it("starts with the country code when the number field is empty, and asks for a whole number", async () => {
+  it("starts on Azerbaijan when the number field is empty, and asks for all nine digits", async () => {
     const { tree } = await render("")
-    expect(byTestId(tree, "login-code-phone").props.value).toBe("+994 ")
+    expect(textsOf(byTestId(tree, "login-code-phone-country")).join("")).toContain("+994")
+    expect(byTestId(tree, "login-code-phone").props.value).toBe("")
     await press(tree, "login-code-send")
     expect(mockRequest).not.toHaveBeenCalled()
-    expect(errorText(tree)).toBe("auth.codePhoneMissing")
+    expect(errorText(tree)).toBe('auth.codePhoneMissing {"need":9,"have":0}')
+    // One digit short never reaches the server: the code would never come.
+    await type(tree, "login-code-phone", "50 123 45 6")
+    await press(tree, "login-code-send")
+    expect(mockRequest).not.toHaveBeenCalled()
+    expect(errorText(tree)).toBe('auth.codePhoneMissing {"need":9,"have":8}')
   })
 
   it.each([

@@ -29,8 +29,9 @@ name: Owner-authorized manager signs in after the agent task is reconciled
     below: ${output.managerLogoutMessage}
 - extendedWaitUntil:
     visible:
-      id: login-email
+      id: login-password
     timeout: 30000
+- runFlow: ../shared/email-way-in.yaml
 - tapOn:
     id: login-email
 - eraseText

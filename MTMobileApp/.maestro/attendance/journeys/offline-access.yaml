@@ -20,6 +20,6 @@ name: Previously authenticated employee retains workday access after offline col
 - assertNotVisible:
     id: office-workday-unavailable
 - assertNotVisible:
-    id: login-email
+    id: login-password
 - assertVisible:
     id: office-workday-offline

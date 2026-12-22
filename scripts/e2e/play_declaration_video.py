@@ -183,7 +183,7 @@ def password_form(found):
     tab = by_id(found, "login-tab-signin")
     if tab:
         tap(tab)
-    return wait("…and «Sign in» shows the email and password form", lambda seen: by_id(seen, "login-email"), 30)
+    return wait("…and «Sign in» shows the email and password form", base.email_form_shown, 30)
 
 
 def sign_in():
@@ -217,7 +217,7 @@ def sign_in():
         if any(text_node(found, WORDS[key]) for key in ("start", "start_without_qr", "return", "finished", "end")):
             record(True, "The demo agent signs in and «Today» opens", f"{time.time() - started:.0f} s")
             return True
-        if base.has_text(found, base.words("auth")["invalidCredentialsHelp"]):
+        if base.has_text(found, base.words("auth")["invalidEmailHelp"]):
             record(False, "The demo agent signs in", "the server refused the email and password kept in the secrets")
             return False
         time.sleep(2)

@@ -278,7 +278,7 @@ def enter():
     tab = by_id(dump(), "login-tab-signin")
     if tab:
         tap(tab)
-    until("The e-mail form", lambda seen: by_id(seen, "login-email"), 40)
+    until("The e-mail form", base.email_form_shown, 40)
     for field, value in (("login-email", base.AGENT_EMAIL), ("login-password", base.AGENT_PASSWORD)):
         tap(by_id(dump(), field))
         base.type_text(value)

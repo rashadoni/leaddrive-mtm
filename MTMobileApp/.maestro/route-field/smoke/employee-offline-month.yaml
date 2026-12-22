@@ -29,4 +29,4 @@ name: Previously loaded monthly plan survives a cold offline start
 - tapOn: ${RF_MONTH_EXPECTED_DAY}
 - takeScreenshot: offline-month-selected-day
 - assertNotVisible:
-    id: login-email
+    id: login-password

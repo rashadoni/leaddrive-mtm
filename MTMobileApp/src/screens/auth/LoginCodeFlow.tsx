@@ -7,6 +7,8 @@ import { api } from "../../services/api"
 import { useAuthStore } from "../../store/auth"
 import { fieldTheme, themed } from "../../theme/fieldTheme"
 import { LAYOUT_TOUCH_TARGETS } from "../../theme/layoutBreakpoints"
+import PhoneNumberField from "../../components/auth/PhoneNumberField"
+import { isPhoneComplete, phoneCountry, phoneE164, phoneValueOf, type PhoneValue } from "../../lib/phone-countries"
 
 /**
  * Signing in with a code from WhatsApp (owner, 2026-10-15: «чтоб через
@@ -96,7 +98,10 @@ export default function LoginCodeFlow({ initialPhone, onCancel, purpose = "reset
   const { t, i18n } = useTranslation()
   const loginWithCode = useAuthStore((state) => state.loginWithCode)
   const [step, setStep] = useState<Step>("phone")
-  const [phone, setPhone] = useState(initialPhone.trim() || "+994 ")
+  // The country and the number's own digits (owner, 2026-12-22): «+994 » typed
+  // into one field let a short number reach the server, and the code never came.
+  const [phoneValue, setPhoneValue] = useState<PhoneValue>(() => phoneValueOf(initialPhone))
+  const phone = phoneE164(phoneValue)
   const [code, setCode] = useState("")
   const [challengeId, setChallengeId] = useState<string | undefined>()
   const [password, setPassword] = useState("")
@@ -121,10 +126,10 @@ export default function LoginCodeFlow({ initialPhone, onCancel, purpose = "reset
 
   async function sendCode() {
     if (busy) return
-    if (phone.replace(/\D/g, "").length < 9) { setError("auth.codePhoneMissing"); return }
+    if (!isPhoneComplete(phoneValue)) { setError("auth.codePhoneMissing"); return }
     setBusy(true); setError(null)
     try {
-      const answer = await api.requestLoginCode(phone.trim(), language)
+      const answer = await api.requestLoginCode(phone, language)
       setChallengeId(answer.challengeId)
       setResendAt(Date.now() + answer.resendAfterSeconds * 1000)
       setNow(Date.now())
@@ -142,7 +147,7 @@ export default function LoginCodeFlow({ initialPhone, onCancel, purpose = "reset
     if (code.length !== CODE_LENGTH) { setError("auth.codeInvalid"); return }
     setBusy(true); setError(null)
     try {
-      const proof = await api.verifyLoginCode(phone.trim(), code, challengeId)
+      const proof = await api.verifyLoginCode(phone, code, challengeId)
       setSetup({ token: proof.setupToken, name: proof.name, organizationName: proof.organizationName })
       setStep("password")
     } catch (e) {
@@ -170,7 +175,7 @@ export default function LoginCodeFlow({ initialPhone, onCancel, purpose = "reset
   const errorBox = error ? (
     <View style={styles.errorBox} accessibilityLiveRegion="polite" testID="login-code-error">
       <Icon name="alert-circle" size={21} color={fieldTheme.color.danger} />
-      <Text style={styles.errorText}>{t(error)}</Text>
+      <Text style={styles.errorText}>{error === "auth.codePhoneMissing" ? t(error, { need: phoneCountry(phoneValue.iso).min, have: phoneValue.digits.length }) : t(error)}</Text>
     </View>
   ) : null
 
@@ -207,24 +212,17 @@ export default function LoginCodeFlow({ initialPhone, onCancel, purpose = "reset
           {purpose === "reset" ? <Text style={styles.title}>{t("auth.resetTitle")}</Text> : null}
           <Text style={[styles.body, purpose === "first" && styles.bodyFirst]}>{t(purpose === "first" ? "auth.firstBody" : "auth.resetBody")}</Text>
           <Text style={styles.label}>{t("auth.codePhoneLabel")}</Text>
-          <View style={styles.inputWrap}>
-            <Icon name="call-outline" size={21} color={fieldTheme.color.inkMuted} />
-            <TextInput
-              testID="login-code-phone"
-              style={styles.input}
-              value={phone}
-              onChangeText={(value) => { setPhone(value); setChallengeId(undefined); if (error) setError(null) }}
-              placeholder="+994 50 123 45 67"
-              placeholderTextColor="#81928B"
-              keyboardType="phone-pad"
-              autoComplete="tel"
-              autoFocus
-              editable={!busy}
-              returnKeyType="send"
-              onSubmitEditing={() => { sendCode().catch(() => {}) }}
-              accessibilityLabel={t("auth.codePhoneLabel")}
-            />
-          </View>
+          <PhoneNumberField
+            testID="login-code-phone"
+            label={t("auth.codePhoneLabel")}
+            value={phoneValue}
+            onChange={(next) => { setPhoneValue(next); setChallengeId(undefined); if (error) setError(null) }}
+            invalid={error === "auth.codePhoneMissing"}
+            editable={!busy}
+            autoFocus
+            returnKeyType="send"
+            onSubmitEditing={() => { sendCode().catch(() => {}) }}
+          />
           {errorBox}
           <Pressable
             testID="login-code-send"

@@ -56,4 +56,4 @@ name: Task cards open native details and dismiss secondary sheets without changi
 - tapOn:
     id: guide-spot-tab.Today
 - assertNotVisible:
-    id: login-email
+    id: login-password
