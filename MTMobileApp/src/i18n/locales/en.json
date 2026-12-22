@@ -151,7 +151,7 @@
     "resetTitle": "Reset your password",
     "resetBody": "We'll send a code to WhatsApp, to the number your company has for you. Then you set a new password.",
     "codeBack": "Back",
-    "methodPhone": "Phone number",
+    "methodPhone": "Phone",
     "methodEmail": "Email",
     "phoneLabel": "WhatsApp number",
     "emailPlaceholder": "name@company.com",

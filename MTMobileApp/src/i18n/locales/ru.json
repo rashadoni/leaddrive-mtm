@@ -151,7 +151,7 @@
     "resetTitle": "Восстановить пароль",
     "resetBody": "Пришлём код в WhatsApp на номер, который записан у вас в компании. Потом придумаете новый пароль.",
     "codeBack": "Назад",
-    "methodPhone": "Номер телефона",
+    "methodPhone": "Телефон",
     "methodEmail": "Эл. почта",
     "phoneLabel": "Номер WhatsApp",
     "emailPlaceholder": "name@company.az",
