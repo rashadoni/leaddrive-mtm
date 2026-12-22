@@ -20,6 +20,8 @@ import { api, REVOKED_REASON } from "../../services/api"
 import { fieldTheme, themed } from "../../theme/fieldTheme"
 import { isTabletWidth, LAYOUT_TOUCH_TARGETS } from "../../theme/layoutBreakpoints"
 import LoginCodeFlow from "./LoginCodeFlow"
+import PhoneNumberField from "../../components/auth/PhoneNumberField"
+import { DEFAULT_PHONE_COUNTRY, isPhoneComplete, phoneCountry, phoneE164, phoneValueOf, type PhoneValue } from "../../lib/phone-countries"
 
 interface Props {
   serverDomain: string
@@ -33,8 +35,14 @@ export default function LoginScreen({ serverDomain, companyName, onSwitchServer,
   const { width } = useWindowDimensions()
   const insets = useSafeAreaInsets()
   const tablet = isTabletWidth(width)
-  // A WhatsApp number or an email (owner, 2026-10-15: HR adds employees by number).
+  // A WhatsApp number or an email (owner, 2026-10-15: HR adds employees by number),
+  // chosen, not guessed (owner, 2026-12-22: «выбор вход по емеилу или по номеру
+  // телефона, если по номеру — список стран с кодом и потом только формат номера»).
+  // The number by default: that is how the company adds its people.
+  const [method, setMethod] = useState<"phone" | "email">("phone")
   const [email, setEmail] = useState("")
+  const [phone, setPhone] = useState<PhoneValue>({ iso: DEFAULT_PHONE_COUNTRY, digits: "" })
+  const [phoneProblem, setPhoneProblem] = useState<string | null>(null)
   // Owner, 2026-10-17: «регистрация или вход» — two tabs, so the WhatsApp way
   // in is no longer below the fold. A phone that remembers a number opens on
   // «Вход»; a new one on «Первый вход».
@@ -57,7 +65,13 @@ export default function LoginScreen({ serverDomain, companyName, onSwitchServer,
         if (!tabTouched.current) setTab("first")
         return
       }
-      setEmail(credentials.email)
+      if (credentials.email.includes("@")) {
+        setMethod("email")
+        setEmail(credentials.email)
+      } else {
+        setMethod("phone")
+        setPhone(phoneValueOf(credentials.email))
+      }
       // Passwords are never persisted. Only the email convenience field is
       // restored; every new session still requires the user's password.
       setPassword("")
@@ -71,12 +85,24 @@ export default function LoginScreen({ serverDomain, companyName, onSwitchServer,
     setError(null)
     clearRevokedReason()
   }
-  const codePhone = email.includes("@") ? "" : email
+  const openMethod = (next: "phone" | "email") => {
+    setMethod(next)
+    setError(null)
+    setPhoneProblem(null)
+    clearRevokedReason()
+  }
+  const codePhone = phoneE164(phone)
 
   const handleLogin = async () => {
     if (loading) return
-    if (!email.trim() || !password) {
-      setError(t("auth.validationMissing"))
+    if (method === "phone" && phone.digits && !isPhoneComplete(phone)) {
+      setError(null)
+      setPhoneProblem(t("auth.phoneShort", { need: phoneCountry(phone.iso).min, have: phone.digits.length }))
+      return
+    }
+    const identifier = method === "email" ? email.trim().toLowerCase() : phoneE164(phone)
+    if (!identifier || !password) {
+      setError(t(method === "email" ? "auth.validationMissingEmail" : "auth.validationMissingPhone"))
       return
     }
 
@@ -84,13 +110,12 @@ export default function LoginScreen({ serverDomain, companyName, onSwitchServer,
     setError(null)
     setLoading(true)
     try {
-      const normalizedEmail = email.includes("@") ? email.trim().toLowerCase() : email.trim()
-      await login(normalizedEmail, password)
-      if (rememberMe) await api.saveCredentials(normalizedEmail)
+      await login(identifier, password)
+      if (rememberMe) await api.saveCredentials(identifier)
       else await api.clearCredentials()
     } catch (e: any) {
       console.warn("[LoginScreen] login failed:", e?.message ?? e)
-      setError(t("auth.invalidCredentialsHelp"))
+      setError(t(method === "email" ? "auth.invalidEmailHelp" : "auth.invalidPhoneHelp"))
     } finally {
       setLoading(false)
     }
@@ -211,7 +236,49 @@ export default function LoginScreen({ serverDomain, companyName, onSwitchServer,
                 <LoginCodeFlow purpose="first" initialPhone={codePhone} onCancel={() => openTab("signin")} />
               ) : (
               <>
-              <Text style={styles.label}>{t("auth.identifier")}</Text>
+              <View style={styles.methods} accessibilityRole="radiogroup">
+                {(["phone", "email"] as const).map((key) => (
+                  <Pressable
+                    key={key}
+                    testID={`login-method-${key}`}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: method === key }}
+                    onPress={() => openMethod(key)}
+                    disabled={loading}
+                    style={({ pressed }) => [styles.method, method === key && styles.methodOn, pressed && styles.pressed]}
+                  >
+                    <Icon
+                      name={key === "phone" ? "call-outline" : "mail-outline"}
+                      size={18}
+                      color={method === key ? fieldTheme.color.primary : fieldTheme.color.inkMuted}
+                    />
+                    <Text style={[styles.methodText, method === key && styles.methodTextOn]}>{t(key === "phone" ? "auth.methodPhone" : "auth.methodEmail")}</Text>
+                  </Pressable>
+                ))}
+              </View>
+
+              {/* The chosen way names the field: no second label over it (the button stays above the fold). */}
+              {method === "phone" ? (
+              <>
+              <PhoneNumberField
+                fieldId="login-phone"
+                label={t("auth.phoneLabel")}
+                value={phone}
+                onChange={(next) => {
+                  setPhone(next)
+                  setPhoneProblem(null)
+                  if (error) setError(null)
+                  if (revokedReason) clearRevokedReason()
+                }}
+                invalid={Boolean(error) && !isPhoneComplete(phone)}
+                problem={phoneProblem}
+                editable={!loading}
+                autoFocus
+                returnKeyType="next"
+              />
+              </>
+              ) : (
+              <>
               <View style={[styles.inputWrap, error && !email.trim() && styles.inputWrapError]}>
                 <Icon name="mail-outline" size={21} color={fieldTheme.color.inkMuted} />
                 <TextInput
@@ -223,7 +290,7 @@ export default function LoginScreen({ serverDomain, companyName, onSwitchServer,
                     if (error) setError(null)
                     if (revokedReason) clearRevokedReason()
                   }}
-                  placeholder={t("auth.identifierPlaceholder")}
+                  placeholder={t("auth.emailPlaceholder")}
                   placeholderTextColor="#81928B"
                   autoCapitalize="none"
                   keyboardType="email-address"
@@ -232,9 +299,12 @@ export default function LoginScreen({ serverDomain, companyName, onSwitchServer,
                   autoFocus
                   returnKeyType="next"
                   editable={!loading}
-                  accessibilityLabel={t("auth.identifier")}
+                  accessibilityLabel={t("auth.email")}
                 />
               </View>
+
+              </>
+              )}
 
               <Text style={styles.label}>{t("auth.password")}</Text>
               <View style={[styles.inputWrap, error && !password && styles.inputWrapError]}>
@@ -510,6 +580,22 @@ const styles = themed(() => StyleSheet.create({
   tabOn: { backgroundColor: fieldTheme.color.surface, shadowColor: fieldTheme.color.ink, shadowOpacity: 0.1, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
   tabText: { color: fieldTheme.color.inkMuted, fontSize: 15, fontWeight: "800" },
   tabTextOn: { color: fieldTheme.color.ink },
+  methods: { flexDirection: "row", gap: fieldTheme.space.sm, marginTop: fieldTheme.space.xs, marginBottom: fieldTheme.space.md },
+  method: {
+    flex: 1,
+    minHeight: LAYOUT_TOUCH_TARGETS.compact,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderRadius: fieldTheme.radius.md,
+    borderWidth: 1.5,
+    borderColor: fieldTheme.color.border,
+    paddingHorizontal: fieldTheme.space.sm,
+  },
+  methodOn: { borderColor: fieldTheme.color.primary, backgroundColor: fieldTheme.color.primarySoft },
+  methodText: { color: fieldTheme.color.inkMuted, fontSize: 15, fontWeight: "800" },
+  methodTextOn: { color: fieldTheme.color.primary },
   forgot: { minHeight: LAYOUT_TOUCH_TARGETS.compact, flexDirection: "row", alignItems: "center", alignSelf: "flex-end", gap: 6, marginTop: 4 },
   forgotText: { color: fieldTheme.color.primary, fontSize: 14, fontWeight: "800" },
   helpText: { color: fieldTheme.color.inkMuted, fontSize: 12, lineHeight: 17, textAlign: "center", marginTop: fieldTheme.space.md },

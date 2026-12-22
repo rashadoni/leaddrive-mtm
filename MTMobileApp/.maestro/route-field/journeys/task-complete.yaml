@@ -20,4 +20,4 @@ name: Agent completes the exact CRM test task with a traceable result
 - tapOn:
     id: guide-spot-tab.Today
 - assertNotVisible:
-    id: login-email
+    id: login-password

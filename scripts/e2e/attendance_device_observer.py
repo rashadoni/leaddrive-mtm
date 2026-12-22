@@ -107,7 +107,7 @@ ts_capture() {
       if grep -q 'İnternet bağlantısı yoxdur' "$ts_ui" &&
          ! grep -q 'resource-id="time-tab-OwnWorkday"' "$ts_ui" &&
          ! grep -q 'resource-id="office-workday-action"' "$ts_ui" &&
-         ! grep -q 'resource-id="login-email"' "$ts_ui"; then
+         ! grep -q 'resource-id="login-password"' "$ts_ui"; then
         ts_capture_ok=true; break
       fi
     elif grep -q 'Fictional office employee' "$ts_ui" &&

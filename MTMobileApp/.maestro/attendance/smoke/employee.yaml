@@ -27,4 +27,4 @@ name: Employee reads only own attendance and survives a restart
 - stopApp
 - runFlow: ../shared/open-fixture.yaml
 - assertNotVisible:
-    id: login-email
+    id: login-password

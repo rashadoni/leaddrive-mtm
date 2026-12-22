@@ -97,7 +97,9 @@ def auth_form(xml, password_placeholder):
                 for node in root.iter("node")), "RF_FOREIGN_WINDOW_REFUSED")
     own = [node for node in root.iter("node") if node.get("package") == PACKAGE]
     by_id = {node.get("resource-id"): node for node in own if node.get("resource-id")}
-    require("login-tab-signin" in by_id and "login-email" in by_id
+    # Since 3.15.1 the form asks number or email first (owner, 2026-12-22): either field is the way in.
+    way_in = "login-email" if "login-email" in by_id else "login-phone"
+    require("login-tab-signin" in by_id and way_in in by_id
             and "login-password" in by_id and "login-submit" in by_id, "RF_AUTH_SCREEN_REFUSED")
     # An overlay can hide a password field that the accessibility tree still
     # contains. Never infer that a masked value is empty.
@@ -106,7 +108,7 @@ def auth_form(xml, password_placeholder):
     password = by_id["login-password"]
     require(password.get("password") == "true"
             and password.get("text", "") in ("", password_placeholder), "RF_NONEMPTY_PASSWORD_REFUSED")
-    return {"email": by_id["login-email"].get("text", ""),
+    return {"email": by_id[way_in].get("text", ""),
             "passwordBlank": True, "signinSelected": by_id["login-tab-signin"].get("selected")}
 
 

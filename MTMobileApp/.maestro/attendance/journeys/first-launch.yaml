@@ -48,7 +48,7 @@ name: Separate app first launch, company lookup and empty credentials
 - hideKeyboard
 - assertVisible: LeadDrive Time
 - assertVisible:
-    id: login-email
+    id: login-password
 - assertVisible:
     id: login-password
 - tapOn:

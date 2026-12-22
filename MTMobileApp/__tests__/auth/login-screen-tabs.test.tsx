@@ -73,7 +73,8 @@ describe("the sign-in screen's two tabs", () => {
     mockSaved.mockResolvedValue({ email: "+994501112233" })
     const tree = await render()
     expect(byTestId(tree, "login-tab-signin").props.accessibilityState).toEqual({ selected: true })
-    expect(byTestId(tree, "login-email").props.value).toBe("+994501112233")
+    expect(byTestId(tree, "login-method-phone").props.accessibilityState).toEqual({ selected: true })
+    expect(byTestId(tree, "login-phone").props.value).toBe("50 111 22 33")
     // The way to a code is beside the password, not below the sign-in button.
     const order = tree.root.findAll((node) => ["login-password", "login-forgot", "login-submit"].includes(node.props.testID), { deep: false }).map((node) => node.props.testID)
     expect(order).toEqual(["login-password", "login-forgot", "login-submit"])
@@ -109,7 +110,7 @@ describe("the sign-in screen's two tabs", () => {
     const tree = await render()
     await press(tree, "login-forgot")
     expect(texts(tree.root).join(" ")).toContain("auth.resetTitle")
-    expect(byTestId(tree, "login-code-phone").props.value).toBe("+994501112233")
+    expect(byTestId(tree, "login-code-phone").props.value).toBe("50 111 22 33")
     expect(has(tree, "login-tab-signin")).toBe(false)
     await press(tree, "login-code-cancel")
     expect(has(tree, "login-password")).toBe(true)

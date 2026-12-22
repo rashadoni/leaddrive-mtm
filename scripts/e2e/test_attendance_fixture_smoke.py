@@ -104,7 +104,7 @@ class WalkTests(unittest.TestCase):
             stack.enter_context(patch.object(self.walk.time, "sleep"))
             client_walk = stack.enter_context(patch.object(self.walk, "client_card_walk"))
             stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
-            self.walk.signed_in_walk({}, {"invalidCredentialsHelp": "Rejected"})
+            self.walk.signed_in_walk({}, {"invalidEmailHelp": "Rejected"})
             client_called = client_walk.called
         self.assertEqual(typed, ["test-company", "test-email", "test-password"])
         self.assertEqual(set(tapped_ids), {*ids, logout})
@@ -279,12 +279,17 @@ SCREENS = {
     "signin": dump(("", "Step 2 of 2"), ("", "test-company"), ("switch-tenant", ""), ("", "Sign in to the app"),
                    tab("signin", True), ("", "Sign in"), tab("first", False), ("", "First sign-in"),
                    ("login-email", ""), ("login-password", ""), ("login-submit", ""), ("", "Sign in")),
+    # 3.15.1 on: «Sign in» asks number or email and opens on the number.
+    "signin-number": dump(("", "Step 2 of 2"), ("", "test-company"), ("switch-tenant", ""), ("", "Sign in to the app"),
+                          tab("signin", True), ("", "Sign in"), tab("first", False), ("", "First sign-in"),
+                          ("login-method-phone", "", {"selected": "true"}), ("login-method-email", ""),
+                          ("login-phone-country", ""), ("login-phone", ""), ("login-password", ""), ("login-submit", "")),
     # Before 3.11.3 the form had no tabs.
     "old": dump(("", "Step 2 of 2"), ("login-email", ""), ("login-password", ""), ("login-submit", "")),
     "refused": dump(("", "Sign in to the app"), ("", "Rejected")),
 }
 AUTH = {"tabSignIn": "Sign in", "tabFirst": "First sign-in", "codePhoneLabel": "WhatsApp number",
-        "codeStart": "Get a code in WhatsApp", "invalidCredentialsHelp": "Rejected"}
+        "codeStart": "Get a code in WhatsApp", "invalidEmailHelp": "Rejected"}
 
 
 class Device:
@@ -402,6 +407,16 @@ class SignInTabsTests(unittest.TestCase):
         with self.on(device):
             self.walk.open_password_form("form", "")
         self.assertEqual(device.taps, [])
+        self.assertEqual(self.walk.results, [(True, "form", "form shown")])
+
+    def test_a_form_that_opens_on_the_number_is_turned_to_the_email(self):
+        # Owner, 2026-12-22: number or email, chosen; the walk's account signs in by email.
+        device = Device("first", leads={("signin", "login-tab-signin"): "signin-number",
+                                        ("signin-number", "login-method-email"): "signin"})
+        with self.on(device):
+            found = self.walk.open_password_form("form", "")
+        self.assertEqual(device.taps, ["login-tab-signin", "login-method-email"])
+        self.assertTrue(self.walk.by_id(found, "login-email"))
         self.assertEqual(self.walk.results, [(True, "form", "form shown")])
 
     def test_a_clean_phone_on_first_sign_in_is_recorded_in_the_apps_words_and_no_code_is_asked(self):

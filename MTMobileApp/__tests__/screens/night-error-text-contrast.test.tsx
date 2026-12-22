@@ -88,7 +88,7 @@ const BOXES: { box: string; words: string; draw: () => Promise<Tree> }[] = [
   },
   {
     box: "sign-in, when it is refused",
-    words: "auth.validationMissing",
+    words: "auth.validationMissingPhone",
     draw: async () => {
       let tree!: Tree
       await act(async () => {

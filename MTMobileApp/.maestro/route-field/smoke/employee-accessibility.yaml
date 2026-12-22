@@ -83,4 +83,4 @@ name: Employee controls stay reachable with large text and landscape
     id: guide-spot-tab.Today
 - assertVisible: ${output.copy.route}
 - assertNotVisible:
-    id: login-email
+    id: login-password

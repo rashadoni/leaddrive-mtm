@@ -527,7 +527,23 @@ def open_password_form(what, name):
     tab = by_id(found, "login-tab-signin")
     if tab:
         tap(tab)
-    return wait_for(what, lambda seen: by_id(seen, "login-email") and "form shown", 30, name)
+    return wait_for(what, email_form_shown, 30, name)
+
+
+def email_form_shown(seen):
+    """"form shown" once the email field is there; on the way, the press on «E-poçt» it needs.
+
+    Since 3.15.1 «Sign in» asks how — by number or by email — and opens on the
+    number (owner, 2026-12-22: «выбор вход по емеилу или по номеру телефона»).
+    The accounts of these walks sign in by email. Builds before the choice
+    draw the email field at once, so nothing is pressed there.
+    """
+    if by_id(seen, "login-email"):
+        return "form shown"
+    choice = by_id(seen, "login-method-email")
+    if choice:
+        tap(choice)
+    return ""
 
 
 def has_sign_in_tabs():
@@ -793,7 +809,7 @@ def signed_in_walk(server, sign_in):
         found, _ = nodes()
         if all(has_text(found, caption) for caption in expected):
             outcome = "in"
-        elif has_text(found, sign_in["invalidCredentialsHelp"]):
+        elif has_text(found, sign_in["invalidEmailHelp"]):
             outcome = "refused"
         elif crash_line():
             outcome = "crashed"
@@ -1038,7 +1054,7 @@ def main(apk):
     if submit:
         record(submit["box"][3] <= fold, "The sign-in button is above the fold", f"bottom edge {submit['box'][3]}, screen ends at {fold} of {height} px")
         tap(submit)
-        wait_for("Signing in with nothing typed is refused in words", lambda seen: has_text(seen, sign_in["validationMissing"]), 30, "06-sign-in-empty")
+        wait_for("Signing in with nothing typed is refused in words", lambda seen: has_text(seen, sign_in["validationMissingEmail"]), 30, "06-sign-in-empty")
 
     # The way back to another company.
     found, _ = nodes()

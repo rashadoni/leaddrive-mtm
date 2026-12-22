@@ -10,7 +10,9 @@ name: Existing blank-password form validates locally and keeps both ways in reac
 # Android hideKeyboard uses BACK. Focus the existing field first, so BACK
 # dismisses an actual keyboard instead of leaving an already keyboard-free app.
 - tapOn:
-    id: login-email
+    id: login-method-phone
+- tapOn:
+    id: login-phone
 - hideKeyboard
 - scrollUntilVisible:
     element:
@@ -75,7 +77,7 @@ name: Existing blank-password form validates locally and keeps both ways in reac
 - tapOn:
     id: login-tab-signin
 - assertVisible:
-    id: login-email
+    id: login-phone
 - assertVisible:
     id: login-password
 - assertNotVisible:

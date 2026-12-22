@@ -12,4 +12,4 @@ name: Agent receives and starts the exact test task created on the CRM website
 - tapOn:
     id: guide-spot-tab.Today
 - assertNotVisible:
-    id: login-email
+    id: login-password

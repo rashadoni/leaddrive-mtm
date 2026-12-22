@@ -4,6 +4,7 @@ name: Authenticate only the exact fictional company and verify its profile and t
 - tapOn:
     id: login-tab-signin
 - assertVisible: 'route-field-acceptance\.leaddrivecrm\.org'
+- runFlow: email-way-in.yaml
 - tapOn:
     id: login-email
 - eraseText
