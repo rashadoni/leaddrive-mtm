@@ -46,6 +46,20 @@ export const mobileResources = {
         disabled: "Приём заказов для вас выключен. Попросите менеджера включить и отправьте снова.",
         client: "Этого клиента больше нет в списке. Спросите менеджера или примите заказ заново.",
         other: "Офис не смог принять этот заказ. Примите его заново или позвоните менеджеру.",
+        notAtClient: "Компания принимает заказы только у клиента: из визита, начатого в его зоне. Начните визит у клиента и примите заказ там.",
+        notOnRoute: "Компания принимает заказы только у клиентов маршрута этого дня. Спросите менеджера.",
+        needsPhoto: "Без фото полки компания заказ не принимает. Сделайте фото на визите — заказ уйдёт сам.",
+      },
+      rules: {
+        inVisitOnly: "Заказ пишется на визите: у клиента нажмите «Я приехал», заказ — внутри визита.",
+        noVisit: {
+          ask: { title: "Заказ вне визита", body: "Компания просит принимать заказы у клиента. Отправить так? Менеджер увидит, что заказ написан вне визита.", confirm: "Всё равно отправить", cancel: "Назад" },
+          required: { title: "Заказ — только на визите", body: "Компания принимает заказы только у клиента. Начните визит у клиента и примите заказ там.", confirm: "Понятно" },
+        },
+        photo: {
+          ask: { title: "Сфотографировать полку?", body: "Компания просит фото полки к заказу. Можно отправить и без него — менеджер это увидит.", confirm: "Отправить без фото", cancel: "Сделать фото" },
+          required: { title: "Сначала фото полки", body: "Без фото полки компания заказ не принимает. Сделайте фото на визите и вернитесь к заказу — он сохранён.", confirm: "Сделать фото", cancel: "Назад" },
+        },
       },
       again: "Отправить снова",
       remove: "Удалить",
@@ -1465,6 +1479,20 @@ export const mobileResources = {
         disabled: "Taking orders is switched off for you. Ask your manager to switch it on, then send again.",
         client: "This client is no longer on the list. Ask your manager or take the order again.",
         other: "The office could not accept this order. Take it again or call your manager.",
+        notAtClient: "The company takes orders at the client only: from a visit begun in the client's zone. Start the visit at the client and take the order there.",
+        notOnRoute: "The company takes orders only from clients on that day's route. Ask your manager.",
+        needsPhoto: "The company takes no order without a shelf photo. Take one on the visit — the order will go by itself.",
+      },
+      rules: {
+        inVisitOnly: "Orders are written on a visit: at the client press «I've arrived», the order is inside the visit.",
+        noVisit: {
+          ask: { title: "Order outside a visit", body: "The company asks for orders to be taken at the client. Send it anyway? The manager will see it was written outside a visit.", confirm: "Send anyway", cancel: "Back" },
+          required: { title: "Orders on a visit only", body: "The company takes orders at the client only. Start the visit at the client and take the order there.", confirm: "OK" },
+        },
+        photo: {
+          ask: { title: "Take a shelf photo?", body: "The company asks for a shelf photo with the order. You can send without one — the manager will see that.", confirm: "Send without a photo", cancel: "Take a photo" },
+          required: { title: "A shelf photo first", body: "The company takes no order without a shelf photo. Take one on the visit and come back to the order — it is kept.", confirm: "Take a photo", cancel: "Back" },
+        },
       },
       again: "Send again",
       remove: "Delete",
@@ -2856,6 +2884,20 @@ export const mobileResources = {
         disabled: "Sifariş qəbulu sizin üçün söndürülüb. Menecerdən açmağı xahiş edin və yenidən göndərin.",
         client: "Bu müştəri artıq siyahıda yoxdur. Menecerdən soruşun və ya sifarişi yenidən qəbul edin.",
         other: "Ofis bu sifarişi qəbul edə bilmədi. Yenidən qəbul edin və ya menecerə zəng edin.",
+        notAtClient: "Şirkət sifarişi yalnız müştərinin yanında qəbul edir: onun zonasında başlanan vizitdən. Müştərinin yanında vizit başladın və sifarişi orada yazın.",
+        notOnRoute: "Şirkət sifarişi yalnız həmin günkü marşrutun müştərilərindən qəbul edir. Menecerdən soruşun.",
+        needsPhoto: "Şirkət rəf şəkli olmadan sifariş qəbul etmir. Vizitdə şəkil çəkin — sifariş özü gedəcək.",
+      },
+      rules: {
+        inVisitOnly: "Sifariş vizitdə yazılır: müştərinin yanında «Gəldim» basın, sifariş vizitin içindədir.",
+        noVisit: {
+          ask: { title: "Vizitdən kənar sifariş", body: "Şirkət sifarişin müştərinin yanında yazılmasını istəyir. Belə göndərək? Menecer sifarişin vizitdən kənar yazıldığını görəcək.", confirm: "Yenə də göndər", cancel: "Geri" },
+          required: { title: "Sifariş yalnız vizitdə", body: "Şirkət sifarişi yalnız müştərinin yanında qəbul edir. Müştərinin yanında vizit başladın və sifarişi orada yazın.", confirm: "Aydındır" },
+        },
+        photo: {
+          ask: { title: "Rəfin şəklini çəkək?", body: "Şirkət sifarişə rəf şəkli istəyir. Şəkilsiz də göndərmək olar — menecer bunu görəcək.", confirm: "Şəkilsiz göndər", cancel: "Şəkil çək" },
+          required: { title: "Əvvəl rəfin şəklini çəkin", body: "Şirkət rəf şəkli olmadan sifariş qəbul etmir. Vizitdə şəkil çəkin və sifarişə qayıdın — o saxlanılıb.", confirm: "Şəkil çək", cancel: "Geri" },
+        },
       },
       again: "Yenidən göndər",
       remove: "Sil",

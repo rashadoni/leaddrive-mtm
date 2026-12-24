@@ -39,8 +39,13 @@ export type SentOrder = {
   takenAt: string
   lines: { name: string; quantity: number; unit: string; total: string | null }[]
 }
-/** Why the office did not take an order; null — it has not been asked yet, or there was no coverage. */
-export type OrderProblem = "disabled" | "client" | "other"
+/**
+ * Why the office did not take an order; null — it has not been asked yet, or there was no coverage.
+ * The last three are the company's order rules set to «Məcburi» (CRM «Sifariş qaydaları», 2026-12-24).
+ */
+export type OrderProblem = "disabled" | "client" | "other" | "notAtClient" | "notOnRoute" | "needsPhoto"
+/** Where the phone stood when «Göndər» was pressed. */
+export type OrderPoint = { latitude: number; longitude: number; accuracyMeters: number | null }
 /** An order still on this phone. */
 export type WaitingOrder = {
   clientOrderId: string
@@ -49,7 +54,15 @@ export type WaitingOrder = {
   takenAt: string
   lines: OrderLine[]
   problem: OrderProblem | null
+  point?: OrderPoint | null
 }
+/**
+ * «Sifariş qaydaları»: what the company wants of an order — «off» nothing, «ask» a reminder (the order goes
+ * all the same), «required» the office refuses it without. The office decides; the phone only tells first.
+ */
+export type OrderRuleLevel = "off" | "ask" | "required"
+export type OrderRules = { atClient: OrderRuleLevel; routeDay: OrderRuleLevel; shelfPhoto: OrderRuleLevel }
+export const NO_RULES: OrderRules = { atClient: "off", routeDay: "off", shelfPhoto: "off" }
 export type OrdersPage = {
   /** The agent's card has «Sifariş» on. */
   enabled: boolean
@@ -58,8 +71,9 @@ export type OrdersPage = {
   storeClients: Record<string, OrderClient>
   /** What he writes most, at today's price. */
   products: OrderProduct[]
+  rules: OrderRules
 }
-export const NO_ORDERS: OrdersPage = { enabled: false, orders: [], storeClients: {}, products: [] }
+export const NO_ORDERS: OrdersPage = { enabled: false, orders: [], storeClients: {}, products: [], rules: NO_RULES }
 
 /* ---- what the server sends ---- */
 
@@ -95,7 +109,15 @@ export function toOrdersPage(value: unknown): OrdersPage {
   const data = (value as any)?.data
   if (!data || data.enabled !== true) return NO_ORDERS
   const stores = Object.entries(data.storeClients ?? {}).flatMap(([store, row]) => { const client = toOrderClient(row); return client ? [[store, client] as const] : [] })
-  return { enabled: true, orders: list(data.orders, toSentOrder), storeClients: Object.fromEntries(stores), products: list(data.products, toOrderProduct) }
+  return { enabled: true, orders: list(data.orders, toSentOrder), storeClients: Object.fromEntries(stores), products: list(data.products, toOrderProduct), rules: toOrderRules(data.rules) }
+}
+
+const LEVELS: readonly OrderRuleLevel[] = ["off", "ask", "required"]
+const level = (value: unknown): OrderRuleLevel => (LEVELS.includes(value as OrderRuleLevel) ? value as OrderRuleLevel : "off")
+/** A server from before the rules sends none: nothing is asked. */
+export function toOrderRules(value: unknown): OrderRules {
+  const row = (value ?? {}) as Record<string, unknown>
+  return { atClient: level(row.atClient), routeDay: level(row.routeDay), shelfPhoto: level(row.shelfPhoto) }
 }
 
 /* ---- money and search ---- */
@@ -201,7 +223,7 @@ export async function waitingOrders(): Promise<WaitingOrder[]> {
   const scope = getOfflineScope()
   await queue
   return (await readJson<QueuedOrder[]>(QUEUE_KEY, [])).filter((row) => row.scopeKey === scope)
-    .map(({ clientOrderId, client, visitId, takenAt, lines, problem }) => ({ clientOrderId, client, visitId, takenAt, lines, problem }))
+    .map(({ clientOrderId, client, visitId, takenAt, lines, problem, point }) => ({ clientOrderId, client, visitId, takenAt, lines, problem, point: point ?? null }))
 }
 /** «Yenidən göndər»: the reason may have passed — the office switched him on again. */
 export const retryOrder = (clientOrderId: string) =>
@@ -211,28 +233,57 @@ export const deleteWaitingOrder = (clientOrderId: string) => changeQueue((rows) 
 export type OrderBody = {
   clientOrderId: string; companyId: string; visitId: string | null; takenAt: string
   lines: { externalId: string; name: string; quantity: number }[]
+  point?: OrderPoint | null
 }
 /** 404 — the server has not got the visit yet, it travels in another queue: the order waits with it. */
 const PROBLEMS: Record<number, OrderProblem> = { 400: "other", 403: "disabled", 409: "client", 410: "other", 422: "other" }
+/** A 422 of the company's order rules names the rule. */
+const RULE_PROBLEMS: Record<string, OrderProblem> = {
+  MTM_ORDER_NOT_AT_CLIENT: "notAtClient", MTM_ORDER_NOT_ON_ROUTE: "notOnRoute", MTM_ORDER_SHELF_PHOTO_REQUIRED: "needsPhoto",
+}
+/**
+ * The shelf photo may be on its way in the photo queue when the order arrives first: an order refused only for
+ * it is sent again by itself a few times, the reason on its screen meanwhile.
+ */
+export const PHOTO_RESENDS = 6
+const waitsForPhoto = (row: QueuedOrder) => row.problem === "needsPhoto" && row.attempts < PHOTO_RESENDS
 
 export async function flushOrders(send: (order: OrderBody) => Promise<unknown>, now = Date.now()): Promise<{ sent: number }> {
   const scope = getOfflineScope()
   await queue
-  const rows = (await readJson<QueuedOrder[]>(QUEUE_KEY, [])).filter((row) => scope && row.scopeKey === scope && !row.problem && row.nextAttemptAt <= now)
+  const rows = (await readJson<QueuedOrder[]>(QUEUE_KEY, [])).filter((row) => scope && row.scopeKey === scope && (!row.problem || waitsForPhoto(row)) && row.nextAttemptAt <= now)
   let sent = 0
   for (const row of rows) {
     try {
       await send({ clientOrderId: row.clientOrderId, companyId: row.client.id, visitId: row.visitId, takenAt: row.takenAt,
-        lines: row.lines.map((line) => ({ externalId: line.product.id, name: line.product.name, quantity: line.quantity })) })
+        lines: row.lines.map((line) => ({ externalId: line.product.id, name: line.product.name, quantity: line.quantity })),
+        ...(row.point ? { point: row.point } : {}) })
       await changeQueue((all) => all.filter((other) => !own(other, row.clientOrderId)))
       sent += 1
     } catch (error) {
-      const { status, message } = error as RetryableSyncError
+      const { status, message, code } = error as RetryableSyncError
       if (message === "SESSION_EXPIRED") break
+      const problem = (code && RULE_PROBLEMS[code]) || (status && PROBLEMS[status]) || null
       await changeQueue((all) => all.map((other) => (own(other, row.clientOrderId)
-        ? { ...other, problem: (status && PROBLEMS[status]) || null, attempts: other.attempts + 1, nextAttemptAt: now + retryDelayMs({ attempts: other.attempts + 1 }) }
+        ? { ...other, problem, attempts: other.attempts + 1, nextAttemptAt: now + retryDelayMs({ attempts: other.attempts + 1 }) }
         : other)))
     }
   }
   return { sent }
+}
+
+/* ---- the company's order rules, told before «Göndər» ---- */
+
+export type OrderReminder = { kind: "noVisit" | "photo"; blocking: boolean }
+
+/**
+ * What to tell the agent before the order goes: written outside a visit while the company wants it at the
+ * client, or a visit with no photo while it wants a shelf photo. «ask» is a reminder he may pass, «required»
+ * one the office would refuse anyway. The route day the phone cannot judge: the office does. A visit whose
+ * photos the phone does not know (`photoCount` null) is left to the office too.
+ */
+export function orderReminder(rules: OrderRules, at: { inVisit: boolean; photoCount: number | null }, passed: ReadonlySet<OrderReminder["kind"]>): OrderReminder | null {
+  if (!at.inVisit && rules.atClient !== "off" && !passed.has("noVisit")) return { kind: "noVisit", blocking: rules.atClient === "required" }
+  if (at.inVisit && rules.shelfPhoto !== "off" && at.photoCount === 0 && !passed.has("photo")) return { kind: "photo", blocking: rules.shelfPhoto === "required" }
+  return null
 }

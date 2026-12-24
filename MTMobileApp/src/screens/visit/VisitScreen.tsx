@@ -1125,7 +1125,7 @@ export default function VisitScreen() {
       label: `${t("planogram.title")} · ${t("planogram.doneOf", { done: shelves.done, total: shelves.total })}`,
       onPress: () => navigation.navigate("VisitPlanograms", { visitId: activeVisit.id, customerId: activeVisit.customer.id, customerName: activeVisit.customer.name }),
     } : null,
-    order: visitOrder ? { label: `${t("orders.one")} · ${visitOrder.detail}`, onPress: () => navigation.navigate("Order", visitOrder.params) } : null,
+    order: visitOrder ? { label: `${t("orders.one")} · ${visitOrder.detail}`, onPress: () => navigation.navigate("Order", { ...visitOrder.params, photoCount: photos.count }) } : null,
     onOpenWorkspace: () => activeVisit && openVisitSummary(activeVisit),
     onCheckOut: handleCheckOut,
     signature,
