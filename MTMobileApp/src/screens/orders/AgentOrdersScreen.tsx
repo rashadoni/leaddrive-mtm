@@ -95,9 +95,14 @@ export default function AgentOrdersScreen() {
       </ScrollView>
       {mine && page.enabled ? (
         <View style={[styles.foot, { paddingBottom: Math.max(insets.bottom, fieldTheme.space.md) }]}>
-          <Pressable testID="order-new" accessibilityRole="button" onPress={() => navigation.navigate("Order")} style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
-            <Text style={styles.primaryText}>{t("orders.new")}</Text>
-          </Pressable>
+          {page.rules.atClient === "required" ? (
+            // The company takes orders at the client only (CRM «Sifariş qaydaları»): they are written in a visit.
+            <Text testID="order-in-visit-only" style={styles.muted}>{t("orders.rules.inVisitOnly")}</Text>
+          ) : (
+            <Pressable testID="order-new" accessibilityRole="button" onPress={() => navigation.navigate("Order")} style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
+              <Text style={styles.primaryText}>{t("orders.new")}</Text>
+            </Pressable>
+          )}
         </View>
       ) : null}
       <ConfirmSheet visible={removing !== null} iconColor={fieldTheme.color.danger} title={t("orders.removeTitle")} message={t("orders.removeBody")} confirmText={t("orders.remove")} cancelText={t("common.cancel")} destructive

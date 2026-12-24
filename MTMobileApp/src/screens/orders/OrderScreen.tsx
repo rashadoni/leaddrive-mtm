@@ -6,6 +6,7 @@ import { useNavigation, useRoute, type RouteProp } from "@react-navigation/nativ
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import LightScreenStatusBar from "../../components/LightScreenStatusBar"
+import ConfirmSheet from "../../components/ConfirmSheet"
 import type { RootStackParamList } from "../../navigation/AppNavigatorAndroidV2"
 import {
   draftKey,
@@ -13,15 +14,20 @@ import {
   findKept,
   newOrderId,
   orderMoney,
+  orderReminder,
   orderTotal,
   overStock,
   type OrderClient,
+  type OrderPoint,
+  type OrderReminder,
   type OrderDraft,
   type OrderLine,
   type OrderProduct,
 } from "../../services/agent-orders"
 import { api } from "../../services/api"
 import { notify } from "../../services/app-feedback"
+import { readRoughLocation } from "../../services/location-fix"
+import { recentVisitFix } from "../../services/visit-position"
 import { runMobileSync } from "../../services/sync-engine"
 import { ordersOfMine, useOrdersStore } from "../../store/orders"
 import { fieldTheme, themed } from "../../theme/fieldTheme"
@@ -48,6 +54,22 @@ async function syncNow(): Promise<void> {
 
 type Sent = { clientOrderId: string; client: string; total: string }
 
+/** A fix worse than this does not say where the agent stood. */
+const POINT_MAX_ACCURACY_M = 100
+/** Asking the phone where it is does not hold «Göndər» longer than this. */
+const POINT_WAIT_MS = 3_000
+
+/**
+ * Where the phone stands at «Göndər», for a company whose order rules want the order written at the client
+ * (CRM «Sifariş qaydaları»): the warm visit fix if there is one, else what the system knew lately. Nothing is
+ * asked of the GPS for a company that did not ask for it.
+ */
+async function wherePhoneIs(): Promise<OrderPoint | null> {
+  const fix = recentVisitFix() ?? await Promise.race([readRoughLocation(), new Promise<null>((resolve) => setTimeout(() => resolve(null), POINT_WAIT_MS))])
+  if (!fix || (fix.accuracy != null && fix.accuracy > POINT_MAX_ACCURACY_M)) return null
+  return { latitude: fix.latitude, longitude: fix.longitude, accuracyMeters: fix.accuracy ?? null }
+}
+
 export default function OrderScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
   const visit = useRoute<RouteProp<RootStackParamList, "Order">>().params
@@ -59,6 +81,9 @@ export default function OrderScreen() {
   const client = draft.client ?? (mine && visit ? page.storeClients[visit.customerId] : null) ?? null
   const [picking, setPicking] = useState(false)
   const [sent, setSent] = useState<Sent | null>(null)
+  // «Sifariş qaydaları»: the reminder on screen, and those the agent passed for this order.
+  const [reminder, setReminder] = useState<OrderReminder | null>(null)
+  const passed = useRef(new Set<OrderReminder["kind"]>())
   useEffect(() => { refresh().catch(() => {}) }, [refresh])
 
   if (sent) return <SentOrder sent={sent} inVisit={Boolean(visit)} currency={seen.currency} onClose={() => (visit ? navigation.goBack() : navigation.popTo("AgentOrders"))} />
@@ -70,19 +95,54 @@ export default function OrderScreen() {
         onPick={(next) => { setDraft(key, { ...draft, client: next }); setPicking(false) }} />
     )
   }
+  const sendOrder = async () => {
+    const point = page.rules.atClient !== "off" ? await wherePhoneIs() : null
+    const order = { clientOrderId: newOrderId(), client, visitId: visit?.visitId ?? null, takenAt: new Date().toISOString(), lines: draft.lines, point }
+    await enqueueOrder(order)
+    // From here the order is in the phone's queue: the same one must not be written twice.
+    setDraft(key, null)
+    await Promise.race([syncNow(), new Promise((resolve) => setTimeout(resolve, SEND_WAIT_MS))])
+    await useOrdersStore.getState().readWaiting()
+    setSent({ clientOrderId: order.clientOrderId, client: client.name, total: orderTotal(order.lines) })
+  }
+  const words = reminder ? `orders.rules.${reminder.kind}.${reminder.blocking ? "required" : "ask"}` : ""
+  // «Məcburi» photo: the main button takes him to the visit's camera. «Var» photo: the main button sends
+  // without one, the other takes him to the camera — so a tap beside the sheet never sends an order.
+  const toCamera = () => { setReminder(null); navigation.goBack() }
   return (
-    <Products client={client} draft={draft} inVisit={Boolean(visit)}
-      onBack={() => (visit ? navigation.goBack() : setPicking(true))} onChangeClient={() => setPicking(true)}
-      onLines={(lines) => setDraft(key, { client, lines })}
-      onSend={async () => {
-        const order = { clientOrderId: newOrderId(), client, visitId: visit?.visitId ?? null, takenAt: new Date().toISOString(), lines: draft.lines }
-        await enqueueOrder(order)
-        // From here the order is in the phone's queue: the same one must not be written twice.
-        setDraft(key, null)
-        await Promise.race([syncNow(), new Promise((resolve) => setTimeout(resolve, SEND_WAIT_MS))])
-        await useOrdersStore.getState().readWaiting()
-        setSent({ clientOrderId: order.clientOrderId, client: client.name, total: orderTotal(order.lines) })
-      }} />
+    <>
+      <Products client={client} draft={draft} inVisit={Boolean(visit)}
+        onBack={() => (visit ? navigation.goBack() : setPicking(true))} onChangeClient={() => setPicking(true)}
+        onLines={(lines) => setDraft(key, { client, lines })}
+        onSend={async () => {
+          const next = orderReminder(page.rules, { inVisit: Boolean(visit), photoCount: visit?.photoCount ?? null }, passed.current)
+          if (!next) return sendOrder()
+          // The order waits on the screen until the agent chooses.
+          setReminder(next)
+          return "held"
+        }} />
+      <ConfirmSheet
+        visible={Boolean(reminder)}
+        icon={reminder?.kind === "photo" ? "camera-outline" : "location-outline"}
+        title={reminder ? t(`${words}.title`) : ""}
+        message={reminder ? t(`${words}.body`) : ""}
+        hideCancel={reminder?.kind === "noVisit" && reminder.blocking}
+        confirmText={reminder ? t(`${words}.confirm`) : ""}
+        cancelText={reminder ? t(`${words}.cancel`, { defaultValue: t("common.cancel") }) : ""}
+        onCancel={() => {
+          if (reminder?.kind === "photo" && !reminder.blocking) toCamera()
+          else setReminder(null)
+        }}
+        onConfirm={() => {
+          const shown = reminder
+          if (!shown) return
+          if (shown.kind === "photo" && shown.blocking) { toCamera(); return }
+          setReminder(null)
+          if (shown.blocking) return
+          passed.current.add(shown.kind)
+          sendOrder().catch(() => notify({ tone: "error", title: t("common.error"), message: t("orders.sendFailed") }))
+        }} />
+    </>
   )
 }
 
@@ -130,7 +190,9 @@ function ClientPicker({ store, back, onBack, onPick }: { store?: string; back: s
 
 function Products({ client, draft, inVisit, onBack, onChangeClient, onLines, onSend }: {
   client: OrderClient; draft: OrderDraft; inVisit: boolean
-  onBack: () => void; onChangeClient: () => void; onLines: (lines: OrderLine[]) => void; onSend: () => Promise<void>
+  onBack: () => void; onChangeClient: () => void; onLines: (lines: OrderLine[]) => void
+  /** «held» — a reminder of the order rules is on the screen: the order has not gone yet. */
+  onSend: () => Promise<void | "held">
 }) {
   const { t, i18n } = useTranslation()
   const insets = useSafeAreaInsets()
@@ -171,7 +233,7 @@ function Products({ client, draft, inVisit, onBack, onChangeClient, onLines, onS
   const send = async () => {
     setSending(true)
     try {
-      await onSend()
+      if ((await onSend()) === "held") setSending(false)
     } catch {
       setSending(false)
       notify({ tone: "error", title: t("common.error"), message: t("orders.sendFailed") })

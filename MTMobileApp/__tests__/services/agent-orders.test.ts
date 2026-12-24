@@ -18,6 +18,7 @@ import {
   keepPage,
   newOrderId,
   orderMoney,
+  orderReminder,
   orderTotal,
   overStock,
   readDrafts,
@@ -33,7 +34,7 @@ import { setOfflineScope } from "../../src/services/offline-scope"
 const product = (id: string, price: string | null = "3.40", stock: OrderProduct["stock"] = { quantity: 120, orMore: false }): OrderProduct => ({ id, name: `Məhsul ${id}`, price, per: "qutu", stock })
 const client = { id: "company-1", name: "Aptek Şəfa", address: "Bakı" }
 const order = (id: string, over: object = {}) => ({ clientOrderId: id, client, visitId: "visit-1", takenAt: "2026-12-14T09:00:00.000Z", lines: [{ product: product("p1"), quantity: 4 }], ...over })
-const refusal = (status: number) => Object.assign(new Error("refused"), { status })
+const refusal = (status: number, code?: string) => Object.assign(new Error("refused"), { status, code })
 
 beforeEach(async () => {
   await AsyncStorage.clear()
@@ -56,8 +57,14 @@ describe("what the server sends", () => {
     expect(read.orders.map((row) => row.label)).toEqual(["TS-1001"])
     expect(read.products.map((row) => row.id)).toEqual(["p1"])
     expect(Object.keys(read.storeClients)).toEqual(["store-1"])
-    expect(toOrdersPage({ data: { ...page, enabled: false } })).toEqual({ enabled: false, orders: [], storeClients: {}, products: [] })
+    expect(toOrdersPage({ data: { ...page, enabled: false } })).toEqual({ enabled: false, orders: [], storeClients: {}, products: [], rules: { atClient: "off", routeDay: "off", shelfPhoto: "off" } })
     expect(toOrdersPage(null).enabled).toBe(false)
+  })
+
+  it("reads the company's order rules, and a server from before them as nothing asked", () => {
+    expect(toOrdersPage({ data: page }).rules).toEqual({ atClient: "off", routeDay: "off", shelfPhoto: "off" })
+    expect(toOrdersPage({ data: { ...page, rules: { atClient: "required", routeDay: "ask", shelfPhoto: "always" } } }).rules)
+      .toEqual({ atClient: "required", routeDay: "ask", shelfPhoto: "off" })
   })
 
   it("keeps the page and the draft for its own agent only", async () => {
@@ -121,6 +128,28 @@ describe("the road to the office", () => {
     expect(await waitingOrders()).toEqual([])
   })
 
+  it("sends where the phone stood, and names the rule the office refused it for", async () => {
+    const point = { latitude: 40.4094, longitude: 49.8672, accuracyMeters: 6 }
+    await enqueueOrder(order("c1", { point }))
+    await enqueueOrder(order("c2"))
+    const sent: unknown[] = []
+    await flushOrders(async (row) => {
+      sent.push(row)
+      throw refusal(422, row.clientOrderId === "c1" ? "MTM_ORDER_NOT_AT_CLIENT" : "MTM_ORDER_NOT_ON_ROUTE")
+    })
+    expect(sent[0]).toMatchObject({ clientOrderId: "c1", point })
+    expect(sent[1]).not.toHaveProperty("point")
+    expect((await waitingOrders()).map((row) => [row.clientOrderId, row.problem])).toEqual([["c1", "notAtClient"], ["c2", "notOnRoute"]])
+  })
+
+  it("sends again by itself an order refused only for its shelf photo, a few times", async () => {
+    await enqueueOrder(order("c1"))
+    const send = jest.fn(async (_order: unknown) => { throw refusal(422, "MTM_ORDER_SHELF_PHOTO_REQUIRED") })
+    for (let step = 0; step < 10; step++) await flushOrders(send, Date.now() + (step + 1) * 86_400_000)
+    expect(send).toHaveBeenCalledTimes(6)
+    expect((await waitingOrders())[0].problem).toBe("needsPhoto")
+  })
+
   it("waits with its visit: a visit the server has not heard of is not a refusal", async () => {
     await enqueueOrder(order("c1"))
     await flushOrders(async () => { throw refusal(404) })
@@ -141,5 +170,21 @@ describe("the road to the office", () => {
   it("names every order with an id the server accepts", () => {
     expect(newOrderId()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
     expect(newOrderId()).not.toBe(newOrderId())
+  })
+})
+
+describe("what the phone tells before «Göndər»", () => {
+  const off = { atClient: "off", routeDay: "off", shelfPhoto: "off" } as const
+  it("nothing when the company asks nothing, and nothing it cannot know", () => {
+    expect(orderReminder(off, { inVisit: false, photoCount: null }, new Set())).toBeNull()
+    expect(orderReminder({ ...off, shelfPhoto: "required" }, { inVisit: true, photoCount: null }, new Set())).toBeNull()
+    expect(orderReminder({ ...off, routeDay: "required" }, { inVisit: true, photoCount: 0 }, new Set())).toBeNull()
+  })
+  it("an order outside a visit, then a visit with no photo; a reminder passed is not repeated", () => {
+    const rules = { atClient: "ask", routeDay: "off", shelfPhoto: "required" } as const
+    expect(orderReminder(rules, { inVisit: false, photoCount: null }, new Set())).toEqual({ kind: "noVisit", blocking: false })
+    expect(orderReminder(rules, { inVisit: false, photoCount: null }, new Set(["noVisit"] as const))).toBeNull()
+    expect(orderReminder(rules, { inVisit: true, photoCount: 0 }, new Set())).toEqual({ kind: "photo", blocking: true })
+    expect(orderReminder(rules, { inVisit: true, photoCount: 2 }, new Set())).toBeNull()
   })
 })

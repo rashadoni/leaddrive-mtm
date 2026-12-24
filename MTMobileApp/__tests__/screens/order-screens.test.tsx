@@ -31,6 +31,10 @@ jest.mock("react-i18next", () => {
 jest.mock("../../src/components/LightScreenStatusBar", () => "LightScreenStatusBar")
 jest.mock("../../src/components/ConfirmSheet", () => "ConfirmSheet")
 jest.mock("../../src/services/app-feedback", () => ({ notify: jest.fn() }))
+// Where the phone stands: a warm visit fix 6 m accurate, unless a test takes it away.
+const mockFix = { current: { latitude: 40.4094, longitude: 49.8672, accuracy: 6, timestamp: Date.now() } as null | { latitude: number; longitude: number; accuracy: number; timestamp: number } }
+jest.mock("../../src/services/visit-position", () => ({ recentVisitFix: () => mockFix.current }))
+jest.mock("../../src/services/location-fix", () => ({ readRoughLocation: async () => null }))
 const mockApi = {
   getAgentOrders: jest.fn(),
   findOrderClients: jest.fn(),
@@ -148,4 +152,69 @@ it("the list keeps a refused order with its reason, and the office's answers", a
   expect(words()).toContain("Krem")
   await press("order-new")
   expect(mockNavigation.navigate).toHaveBeenCalledWith("Order")
+})
+
+describe("the company's order rules («Sifariş qaydaları»)", () => {
+  const rules = (atClient: string, shelfPhoto: string) => mockApi.getAgentOrders.mockResolvedValue({ data: {
+    enabled: true, orders: [], storeClients: { "store-1": client }, products: [vitamin], rules: { atClient, routeDay: "off", shelfPhoto } } })
+  const sheet = () => tree.root.findAllByType("ConfirmSheet" as never)[0]
+  const answer = async (button: "onConfirm" | "onCancel") => { await act(async () => { sheet().props[button]() }); await settle() }
+
+  it("«Məcburi» at the client: the list has no «new order», only where it is written", async () => {
+    rules("required", "off")
+    await show(<AgentOrdersScreen />)
+    expect(node("order-new")).toBeUndefined()
+    expect(words()).toContain("orders.rules.inVisitOnly")
+  })
+
+  it("sends where the phone stood when the company wants orders at the client, and nothing of it when it does not", async () => {
+    rules("ask", "off")
+    await show(<OrderScreen />, { ...visit, photoCount: 1 })
+    await press("order-more-p1")
+    await press("order-send")
+    expect(mockApi.sendAgentOrder).toHaveBeenCalledWith(expect.objectContaining({ visitId: "visit-1", point: { latitude: 40.4094, longitude: 49.8672, accuracyMeters: 6 } }))
+    act(() => tree.unmount())
+    rules("off", "off")
+    useOrdersStore.setState({ scope: null, askedAt: 0 })
+    mockApi.sendAgentOrder.mockClear()
+    await show(<OrderScreen />, { ...visit, photoCount: 1 })
+    await press("order-more-p1")
+    await press("order-send")
+    expect(mockApi.sendAgentOrder.mock.calls[0][0]).not.toHaveProperty("point")
+  })
+
+  it("«Məcburi» shelf photo: a visit with no photo sends nothing and takes the agent back to it", async () => {
+    rules("off", "required")
+    await show(<OrderScreen />, { ...visit, photoCount: 0 })
+    await press("order-more-p1")
+    await press("order-send")
+    expect(sheet().props.visible).toBe(true)
+    expect(sheet().props.title).toBe("orders.rules.photo.required.title")
+    expect(mockApi.sendAgentOrder).not.toHaveBeenCalled()
+    await answer("onConfirm")
+    expect(mockNavigation.goBack).toHaveBeenCalled()
+    expect(mockApi.sendAgentOrder).not.toHaveBeenCalled()
+    // The order is still the draft it was.
+    expect(Object.values(useOrdersStore.getState().drafts)).toHaveLength(1)
+  })
+
+  it("«Var» shelf photo: the agent may send without one", async () => {
+    rules("off", "ask")
+    await show(<OrderScreen />, { ...visit, photoCount: 0 })
+    await press("order-more-p1")
+    await press("order-send")
+    expect(sheet().props.title).toBe("orders.rules.photo.ask.title")
+    await answer("onConfirm")
+    expect(mockApi.sendAgentOrder).toHaveBeenCalledTimes(1)
+    expect(words()).toContain("orders.sentTitle")
+  })
+
+  it("names the rule the office refused an order for", async () => {
+    rules("off", "off")
+    mockApi.sendAgentOrder.mockRejectedValue(Object.assign(new Error("refused"), { status: 422, code: "MTM_ORDER_NOT_ON_ROUTE" }))
+    await show(<OrderScreen />, visit)
+    await press("order-more-p1")
+    await press("order-send")
+    expect(words()).toEqual(expect.arrayContaining(["orders.problemTitle", "orders.problem.notOnRoute"]))
+  })
 })

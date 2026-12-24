@@ -85,7 +85,8 @@ export type RootStackParamList = OwnAttendanceParamList & {
   VisitPlanograms: { visitId: string; customerId: string; customerName?: string }
   /** The orders this agent wrote, and a new one — from a visit or without it (owner, 2026-12-14). */
   AgentOrders: undefined
-  Order: { visitId: string; customerId: string; customerName?: string } | undefined
+  /** `photoCount` — the visit's photos the phone knows (taken and queued); the order rules remind of a missing one. */
+  Order: { visitId: string; customerId: string; customerName?: string; photoCount?: number } | undefined
   PresentationViewer: { visitId: string; product: MobileProductPresentation }
   DoctorCreateRequest: undefined
   ContactChangeRequest: { id: string; name?: string }
