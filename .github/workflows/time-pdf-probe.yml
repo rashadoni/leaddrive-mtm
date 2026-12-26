@@ -1,0 +1,59 @@
+name: Time PDF probe
+on:
+  push:
+    branches: ['claude/time-pdf-probe']
+permissions:
+  contents: read
+concurrency:
+  group: time-pdf-probe
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: npm, cache-dependency-path: MTMobileApp/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+        working-directory: MTMobileApp
+      - name: Signing key of a throwaway build
+        working-directory: MTMobileApp/android/app
+        env:
+          KEYSTORE_B64: ${{ secrets.MTM_RELEASE_KEYSTORE_B64 }}
+        run: |
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > mtm-release.keystore
+      - name: Build Time for the emulator
+        working-directory: MTMobileApp/android
+        run: ./gradlew assembleRelease -PattendanceApp=true -PreactNativeArchitectures=x86_64 --no-daemon --no-parallel --max-workers=2 --console=plain
+      - name: A PDF reader of another maker
+        run: |
+          set -euo pipefail
+          curl -fsSL https://f-droid.org/api/v1/packages/com.artifex.mupdf.mini.app | tee mupdf.json | head -c 800; echo
+          for code in $(python3 -c "import json; print(*[p['versionCode'] for p in json.load(open('mupdf.json'))['packages'][:8]])"); do
+            curl -fsSL -o reader.apk "https://f-droid.org/repo/com.artifex.mupdf.mini.app_$code.apk" || continue
+            if unzip -l reader.apk | grep -q 'lib/x86_64/'; then echo "reader $code"; break; fi
+          done
+          unzip -l reader.apk | grep -q 'lib/x86_64/'
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: Galaxy Nexus
+          cores: 3
+          ram-size: 4096M
+          disable-animations: true
+          script: python3 scripts/e2e/time_pdf_probe.py MTMobileApp/android/app/build/outputs/apk/release/app-release.apk reader.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: time-pdf-probe, path: probe-out, retention-days: 5 }
