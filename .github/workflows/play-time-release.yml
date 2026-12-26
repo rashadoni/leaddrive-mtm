@@ -1,0 +1,71 @@
+name: LeadDrive Time in Google Play
+
+# `status` reads what Google Play holds and writes nothing. `send` takes the bundle of a finished build of main, makes it
+# the production release and sends it to Google's review — only after the owner's word (docs/google-play/time/README.md,
+# section 8). There is no key in this repository: Google trusts this very file on main and nothing else, so renaming it or
+# running it from a branch is refused by Google itself.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: status reads; send publishes.
+        type: choice
+        options: [status, send]
+        default: status
+      build_run:
+        description: send only - run id of the build of main whose APK is public already.
+        type: string
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+
+concurrency:
+  group: play-time-release
+  cancel-in-progress: false
+
+jobs:
+  play:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD_RUN: ${{ inputs.build_run }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The uploader against an invented Google
+        run: python3 -m unittest discover -s scripts/ci -p test_play_release.py
+      - name: What Google Play holds
+        if: inputs.action == 'status'
+        run: python3 scripts/ci/play_release.py status | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Take the bundle of the build of main
+        if: inputs.action == 'send'
+        id: build
+        run: |
+          set -euo pipefail
+          [[ "$BUILD_RUN" =~ ^[0-9]+$ ]] || { echo '::error::send needs build_run'; exit 1; }
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" > run.json
+          jq -e '.path == ".github/workflows/build-attendance.yml" and .head_branch == "main" and .conclusion == "success" and .head_repository.full_name == env.GH_REPO' run.json > /dev/null \
+            || { echo '::error::Only a finished build of main can be sent'; exit 1; }
+          sha=$(jq -r .head_sha run.json)
+          gh run download "$BUILD_RUN" --name "leaddrive-time-$sha" --dir build
+          (cd build && sha256sum -c leaddrive-time-1.0.0.aab.sha256)
+          jq -e --arg sha "$sha" '.sourceSha == $sha and .package == "com.leaddrive.attendance"' build/build.json > /dev/null
+          code=$(jq -r .versionCode build/build.json); [[ "$code" =~ ^[0-9]+$ ]]
+          aab="build/leaddrive-time-1.0.0-$code.aab"; test -s "$aab"
+          cert=$(keytool -printcert -jarfile "$aab" | sed -nE 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':' | tr 'A-F' 'a-f')
+          test "$cert" = d6e9a6a76bb7c12e0ed81e2094f56e356e6f0d12b07ba35a2ed6598a88cecf2b
+          { echo "code=$code"; echo "aab=$aab"; } >> "$GITHUB_OUTPUT"
+      - name: Send it to Google's review
+        if: inputs.action == 'send'
+        env:
+          CODE: ${{ steps.build.outputs.code }}
+          AAB: ${{ steps.build.outputs.aab }}
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/play_release.py send "$AAB" "$CODE" docs/google-play/time/whats-new.json | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 scripts/ci/play_release.py status | tee -a "$GITHUB_STEP_SUMMARY"
