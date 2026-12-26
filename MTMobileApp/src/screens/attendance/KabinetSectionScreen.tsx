@@ -299,13 +299,13 @@ function CertificatesBody({ words }: { words: Words }) {
   useAutoRefresh(() => { void state.load(state.data !== null) })
   const [kind, setKind] = useState<CertificateKind | null>(null), [addressee, setAddressee] = useState(""), [note, setNote] = useState("")
   const [saving, setSaving] = useState(false), [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
-  const { t, day } = words
+  const { t, day, language } = words
   const act = async (run: () => Promise<unknown>, done: string) => {
     if (saving) return
     setSaving(true); setNotice(null)
     try {
       await run()
-      setKind(null); setAddressee(""); setNote(""); setNotice({ ok: true, text: done })
+      setNotice({ ok: true, text: done })
       await state.load(true)
     } catch (failure) {
       setNotice({ ok: false, text: refusalText(words, failure) })
@@ -314,7 +314,7 @@ function CertificatesBody({ words }: { words: Words }) {
     } finally { setSaving(false) }
   }
   const line = (one: KabinetCertificate) => one.state === "ready" ? t(one.delivery === "paper" ? "kabinet.certificates.readyPaper" : "kabinet.certificates.readyOn", { number: one.number ?? "", date: one.issuedOn ? day(one.issuedOn) : "" })
-    : one.state === "declined" ? t("kabinet.certificates.declinedWhy", { reason: one.declineReason ?? "" }) : t("kabinet.certificates.askedOn", { date: day(one.askedAt.slice(0, 10)) })
+    : one.state === "declined" ? t("kabinet.certificates.declinedWhy", { reason: one.declineReason ?? "" }) : t("kabinet.certificates.askedOn", { date: formatLocalizedDate(one.askedAt, language, { day: "numeric", month: "long" }) })
   return <Waiting state={state} words={words}>{certificates => <View testID="kabinet-certificates" style={styles.gap}>
     <Text style={timeStyles.caption}>{t("kabinet.certificates.about")}</Text>
     <Text accessibilityRole="header" style={styles.section}>{t("kabinet.certificates.new")}</Text>
@@ -332,7 +332,7 @@ function CertificatesBody({ words }: { words: Words }) {
         <Text style={styles.strong}>{t("kabinet.certificates.note")}</Text>
         <TextInput testID="kabinet-certificate-note" accessibilityLabel={t("kabinet.certificates.note")} value={note} onChangeText={setNote} editable={!saving} multiline maxLength={CERTIFICATE_NOTE_MAX} style={[styles.input, styles.multiline]} />
         <Pressable testID="kabinet-certificate-ask" accessibilityRole="button" disabled={saving}
-          onPress={() => void act(() => askKabinetCertificate(officeAttendanceScope(), { kind: one, addressee, note }), String(t("kabinet.certificates.sent")))} style={[timeStyles.action, timeStyles.primary]}>
+          onPress={() => void act(async () => { await askKabinetCertificate(officeAttendanceScope(), { kind: one, addressee, note }); setKind(null); setAddressee(""); setNote("") }, String(t("kabinet.certificates.sent")))} style={[timeStyles.action, timeStyles.primary]}>
           <Text style={[timeStyles.actionText, timeStyles.primaryText]}>{t(saving ? "kabinet.ask.sending" : "kabinet.certificates.ask")}</Text></Pressable>
       </View>}
     </View>)}

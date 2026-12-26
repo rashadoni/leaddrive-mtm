@@ -333,7 +333,11 @@ it("asks for the certificate the person tapped, and takes a waiting one back", a
   expect(node(tree, "kabinet-certificates-notice").props.children).toBe(az.kabinet.certificates.sent)
   expect(node(tree, "kabinet-certificate-form")).toBeUndefined()
   ;(api.withdrawKabinetCertificate as jest.Mock).mockResolvedValue({ success: true, data: { id: "cert-new" } })
+  // Taking one back leaves what is being typed for another.
+  await press(tree, "kabinet-certificate-kind-work")
+  await type(tree, "kabinet-certificate-where", "Bağça")
   await press(tree, "kabinet-certificate-withdraw-cert-new")
+  expect(node(tree, "kabinet-certificate-where").props.value).toBe("Bağça")
   expect(api.withdrawKabinetCertificate).toHaveBeenCalledWith("cert-new", expect.any(Function))
   expect(node(tree, "kabinet-certificates-notice").props.children).toBe(az.kabinet.certificates.withdrawn)
 })
