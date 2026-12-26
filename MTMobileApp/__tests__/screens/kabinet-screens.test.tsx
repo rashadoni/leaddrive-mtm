@@ -307,7 +307,10 @@ it("lists every certificate by what became of it, and opens the ready file", asy
   ;(api.getKabinetCertificates as jest.Mock).mockResolvedValue({ success: true, data: { certificates } })
   const tree = await section("certificates")
   const shown = texts(tree)
-  expect(shown).toContain("İş yerindən arayış · Bank")
+  // Where it is taken to is said as that, never as who gives it.
+  expect(shown).toContain("Bank üçün")
+  expect(shown).not.toContain("· Bank")
+  expect(shown).toContain("Səfirlik üçün")
   expect(shown).toContain("10 yanvar istəmisiniz")
   expect(shown).toContain("№ 5-A, 8 yanvar")
   expect(shown).toContain("№ 4-A, 5 yanvar. Kağızda hazırdır, kadrlar şöbəsindən götürün")

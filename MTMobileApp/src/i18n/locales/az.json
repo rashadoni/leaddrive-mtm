@@ -1903,7 +1903,7 @@
       "question": "Sualınız varsa, kadrlar şöbəsinə müraciət edin."
     },
     "certificates": {
-      "about": "İş yerindən və ya maaşınız barədə arayış istəyin. Hazır olanda telefona bildiriş gələcək.",
+      "about": "Arayışı şirkətinizin kadrlar şöbəsi hazırlayır. Hazır olanda telefona bildiriş gələcək.",
       "mine": "Arayışlarım",
       "none": "Hələ arayış istəməmisiniz.",
       "new": "Arayış istə",
@@ -1931,7 +1931,8 @@
       "hints": {
         "work": "Harada və kim işlədiyiniz",
         "pay": "Aylıq maaşınız da yazılır"
-      }
+      },
+      "forPlace": "{{place}} üçün"
     },
     "payslip": {
       "hours": "{{count}} saat",

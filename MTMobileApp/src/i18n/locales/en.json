@@ -1903,7 +1903,7 @@
       "question": "If something is not clear, ask HR."
     },
     "certificates": {
-      "about": "Ask for a certificate of employment or of your salary. You get a notification when it is ready.",
+      "about": "Your company's HR makes the certificate. You get a notification when it is ready.",
       "mine": "My certificates",
       "none": "You have not asked for any yet.",
       "new": "Ask for a certificate",
@@ -1931,7 +1931,8 @@
       "hints": {
         "work": "Where you work and as whom",
         "pay": "Your monthly salary is in it too"
-      }
+      },
+      "forPlace": "For: {{place}}"
     },
     "payslip": {
       "hours": "{{count}} hours",

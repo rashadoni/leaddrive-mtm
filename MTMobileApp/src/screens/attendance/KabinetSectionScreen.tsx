@@ -341,7 +341,9 @@ function CertificatesBody({ words }: { words: Words }) {
     {file.problem && <Text testID="kabinet-certificates-problem" accessibilityRole="alert" style={styles.error}>{file.problem}</Text>}
     {certificates.length === 0 ? <Text style={timeStyles.caption}>{t("kabinet.certificates.none")}</Text> : certificates.map(one => <View key={one.id} testID={`kabinet-certificate-${one.id}`} style={styles.row}>
       <View style={styles.copy}>
-        <Text style={styles.name}>{[t(`kabinet.certificates.kinds.${one.kind}`), one.addressee].filter(Boolean).join(" · ")}</Text>
+        <Text style={styles.name}>{t(`kabinet.certificates.kinds.${one.kind}`)}</Text>
+        {/* Where the person takes it — «· Bank» read as a certificate from the bank (owner, 2026-12-26). */}
+        {one.addressee ? <Text style={timeStyles.caption}>{t("kabinet.certificates.forPlace", { place: one.addressee })}</Text> : null}
         <Text style={timeStyles.caption}>{line(one)}</Text>
         {(one.state === "asked" || one.state === "withdrawn") && <Text style={one.state === "asked" ? styles.warn : timeStyles.caption}>{t(`kabinet.certificates.state.${one.state}`)}</Text>}
       </View>
