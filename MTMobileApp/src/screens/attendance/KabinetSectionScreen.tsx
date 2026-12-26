@@ -265,7 +265,7 @@ function PayBody({ words }: { words: Words }) {
       <Text style={timeStyles.caption}>{t("kabinet.pay.about")}</Text>
       {slips.length > 1 && <MonthSwitch words={words} id="kabinet-pay" title={title} months={slips.map(one => one.month)} month={slip.month} onPick={setMonth} />}
       <View style={[styles.card, styles.payCard]}>
-        <Text style={timeStyles.caption}>{t("kabinet.pay.gets", { month: title, date: day(slip.paidOn) })}</Text>
+        <Text style={timeStyles.caption}>{slips.length > 1 ? t("kabinet.app.paidOn", { date: day(slip.paidOn) }) : t("kabinet.pay.gets", { month: title, date: day(slip.paidOn) })}</Text>
         <Text testID="kabinet-pay-sum" adjustsFontSizeToFit numberOfLines={1} style={styles.paySum}>{moneyText(slip.pay, slip.currency, language)}</Text>
       </View>
       {PAY_PARTS.map(part => {

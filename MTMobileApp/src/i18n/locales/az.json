@@ -1893,7 +1893,8 @@
       "plain": "{{text}}",
       "openPdf": "PDF-i aç",
       "noFile": "Fayl açılmadı. Yenidən cəhd edin.",
-      "pdfNote": "PDF telefonun öz proqramında açılır: oradan saxlaya və ya göndərə bilərsiniz."
+      "pdfNote": "PDF telefonun öz proqramında açılır: oradan saxlaya və ya göndərə bilərsiniz.",
+      "paidOn": "Ödəniş günü: {{date}}"
     },
     "pay": {
       "about": "Təsdiqlənmiş aylar üzrə hesablama vərəqələriniz. Onları yalnız siz görürsünüz.",
@@ -1912,7 +1913,7 @@
         "pay": "Maaş barədə arayış"
       },
       "where": "Hara təqdim edəcəksiniz (istəyə görə)",
-      "whereExample": "Məsələn, bank, səfirlik, bağça",
+      "whereExample": "Bank, səfirlik, bağça",
       "note": "Kadrlara qeyd (istəyə görə)",
       "ask": "İstə",
       "sent": "Müraciət kadrlar şöbəsinə getdi.",

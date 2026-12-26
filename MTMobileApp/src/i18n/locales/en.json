@@ -1893,7 +1893,8 @@
       "plain": "{{text}}",
       "openPdf": "Open the PDF",
       "noFile": "The file did not open. Try again.",
-      "pdfNote": "The PDF opens in the phone's own app: save it or send it from there."
+      "pdfNote": "The PDF opens in the phone's own app: save it or send it from there.",
+      "paidOn": "Paid on {{date}}"
     },
     "pay": {
       "about": "Your payslips for the approved months. Only you see them.",
@@ -1912,7 +1913,7 @@
         "pay": "Salary certificate"
       },
       "where": "Where it is for (optional)",
-      "whereExample": "For example, a bank, an embassy, a kindergarten",
+      "whereExample": "A bank, an embassy, a kindergarten",
       "note": "A note to HR (optional)",
       "ask": "Ask",
       "sent": "The request went to HR.",
