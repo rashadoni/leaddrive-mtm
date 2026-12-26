@@ -27,13 +27,17 @@ print(adb("install", "-r", sys.argv[1]).stdout, adb("install", "-r", sys.argv[2]
 shell("wm size 720x1600; wm density 320"); adb("logcat", "-c")
 shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1"); time.sleep(12); shot("1-wall")
 ok = True
-for tile, button, name in (("kabinet-tile-pay", "kabinet-pay-file", "2-pay"), ("kabinet-tile-certificates", "kabinet-certificate-file-cert-file", "3-certificates")):
+for tile, button, name, reader in (("kabinet-tile-pay", "kabinet-pay-file", "2-pay", "Drive"), ("kabinet-tile-certificates", "kabinet-certificate-file-cert-file", "3-certificates", "MuPDF")):
     tap("resource-id", tile); time.sleep(3); shot(name)
     tap("resource-id", button); time.sleep(9); shot(f"{name}-pdf"); now = top(); print(name, "->", now)
     files = shell(f"run-as {PKG} ls -la cache/presentations/kabinet 2>&1"); print(files.strip())
     if PKG in now and "Chooser" not in now and "Resolver" not in now: ok = False
-    shell("input keyevent BACK"); time.sleep(2)
-    if PKG not in top(): shell("input keyevent BACK"); time.sleep(2)
+    at = next((find("text", label) for label in (reader, f"{reader} mini", f"{reader}&#10;mini") if find("text", label)), None); print("reader", reader, at)
+    if at: shell(f"input tap {at[0]} {at[1] - 40}"); time.sleep(12)
+    shot(f"{name}-read"); print(name, "read ->", top()); ok = ok and PKG not in top() and "Chooser" not in top()
+    for _ in range(4):
+        if PKG in top(): break
+        shell("input keyevent BACK"); time.sleep(2)
     shot(f"{name}-back"); shell("input keyevent BACK"); time.sleep(2)
     if PKG not in top(): shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1"); time.sleep(5)
 # A tapped push the system drew carries its data as extras: the section opens, and only once.
