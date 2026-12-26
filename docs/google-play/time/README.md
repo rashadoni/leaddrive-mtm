@@ -98,10 +98,29 @@ Sentry в точке входа Time не инициализируется (`src
   кнопок: 1080×2078 (Play не берёт сторону длиннее двух других).
 - Тексты витрины az/ru/en — `listing.json`.
 
-## 7. Что нового в выпуске «Maaşım» и «Arayışlar» (декабрь 2026)
+## 7. Что нового в выпуске
 
-Для поля «Release notes», до 500 знаков на язык:
+Тексты поля «Release notes» на az, ru и en — `whats-new.json`, до 500 знаков на язык. Их берёт загрузка (раздел 8):
+новый выпуск — новые тексты там же, до запуска.
 
-- **az:** Kabinetdə yeni bölmələr. «Maaşım»: təsdiqlənmiş ayların hesablama vərəqəsi, hər sətrin necə hesablandığı və PDF. «Arayışlar»: iş yerindən və ya maaş barədə arayış istəyin, hazır olanda bildiriş gələcək.
-- **ru:** Новое в кабинете. «Моя зарплата»: расчётные листы за утверждённые месяцы, как получилась каждая строка, и PDF. «Справки»: попросите справку с места работы или о зарплате, когда будет готова, придёт уведомление.
-- **en:** New in your kabinet. My pay: payslips of the approved months, how each line came out, and the PDF. Certificates: ask for a certificate of employment or of your salary and get a notification when it is ready.
+## 8. Загрузка в Play из GitHub (с 26.12.2026)
+
+`.github/workflows/play-time-release.yml`: `status` показывает, что лежит в Play; `send` берёт .aab готовой сборки `main` и
+отправляет в открытый магазин на проверку Google. `send` — только после «давай» владельца.
+
+Ключа нет. Google верит самому GitHub (Workload Identity Federation) и пускает только этот файл с ветки `main`: условие
+стоит у провайдера в проекте `leaddrive-mtm`. Переименовал файл — Google перестанет пускать, условие меняется там же.
+Настраивается один раз в Cloud Shell под аккаунтом владельца проекта:
+
+```bash
+gcloud config set project leaddrive-mtm
+gcloud services enable androidpublisher.googleapis.com iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com
+gcloud iam service-accounts create play-upload --display-name="LeadDrive Play upload"
+gcloud iam workload-identity-pools create github --location=global --display-name="GitHub"
+gcloud iam workload-identity-pools providers create-oidc leaddrive-mtm --location=global --workload-identity-pool=github --issuer-uri="https://token.actions.githubusercontent.com" --attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id" --attribute-condition="assertion.repository_id=='1362674171' && assertion.workflow_ref=='rashadoni/leaddrive-mtm/.github/workflows/play-time-release.yml@refs/heads/main'"
+gcloud iam service-accounts add-iam-policy-binding play-upload@leaddrive-mtm.iam.gserviceaccount.com --role=roles/iam.workloadIdentityUser --member="principalSet://iam.googleapis.com/projects/887681841081/locations/global/workloadIdentityPools/github/attribute.repository_id/1362674171"
+```
+
+Потом в Play Console → «Users and permissions» приглашается `play-upload@leaddrive-mtm.iam.gserviceaccount.com` с правами
+на одно приложение LeadDrive Time: смотреть приложение и выпускать в открытый магазин. Прав на аккаунт, деньги и другие
+приложения не давать. Отозвать доступ — убрать этого пользователя там же.
