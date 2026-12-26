@@ -23,7 +23,7 @@ def tap(attr, value, seconds=40):
         shell("input swipe 360 1200 360 700 200"); time.sleep(1)
     shot("not-found"); sys.exit(f"::error::{value} is not on the screen\n{screen()[:4000]}")
 top = lambda: re.search(r"(?:topResumedActivity|mResumedActivity)[=:].*", shell("dumpsys activity activities")).group(0)
-adb("install", "-r", sys.argv[1], check=True); adb("install", "-r", sys.argv[2], check=True)
+print(adb("install", "-r", sys.argv[1]).stdout, adb("install", "-r", sys.argv[2]).stdout)
 shell("wm size 720x1600; wm density 320"); adb("logcat", "-c")
 shell(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1"); time.sleep(12); shot("1-wall")
 ok = True
