@@ -1610,7 +1610,17 @@
       "people_few": "{{count}} people",
       "people_many": "{{count}} people",
       "people_other": "{{count}} people",
-      "noRequests": "empty"
+      "noRequests": "empty",
+      "pay": "My pay",
+      "payDesc": "Payslips",
+      "certificates": "Certificates",
+      "certificatesDesc": "Of employment, of the salary",
+      "certificatesReady": "{{count}} ready",
+      "certificatesReady_one": "{{count}} ready",
+      "certificatesReady_few": "{{count}} ready",
+      "certificatesReady_many": "{{count}} ready",
+      "certificatesReady_other": "{{count}} ready",
+      "payReady": "{{month}} is ready"
     },
     "leave": {
       "about": "{{days}} days left · work year {{from}} – {{to}}",
@@ -1746,7 +1756,9 @@
     "ask": {
       "kinds": {
         "TIME_CORRECTION": "Time correction"
-      }
+      },
+      "withdraw": "Withdraw",
+      "sending": "Sending…"
     },
     "news": {
       "title": "Announcements and birthdays",
@@ -1790,6 +1802,10 @@
       "MTM_ATTENDANCE_REQUEST_NOT_FOUND": "The request was not found — it may have been withdrawn.",
       "MTM_ATTENDANCE_SCOPE_DENIED": "This employee is not in your team.",
       "MTM_ATTENDANCE_BIRTHDAY_UNKNOWN": "HR have not written your birthday yet.",
+      "MTM_ATTENDANCE_CERTIFICATE_ASKED": "You asked for this one already — it is being made.",
+      "MTM_ATTENDANCE_CERTIFICATE_DECIDED": "HR have answered already. Refresh the page.",
+      "MTM_ATTENDANCE_CERTIFICATE_NOT_FOUND": "The certificate was not found.",
+      "MTM_ATTENDANCE_CERTIFICATE_INVALID": "Check the fields.",
       "generic": "That did not work. Try again."
     },
     "dossier": {
@@ -1874,7 +1890,119 @@
       "workedHours": "{{hours}} h {{minutes}} min",
       "workedMinutes": "{{minutes}} min",
       "approvalKindHours": "{{from}} – {{to}}",
-      "plain": "{{text}}"
+      "plain": "{{text}}",
+      "openPdf": "Open the PDF",
+      "noFile": "The file did not open. Try again.",
+      "pdfNote": "The PDF opens in the phone's own app: save it or send it from there.",
+      "paidOn": "Paid on {{date}}"
+    },
+    "pay": {
+      "about": "Your payslips for the approved months. Only you see them.",
+      "none": "No payslip is ready yet. Once a month is approved it appears here and you get a notification.",
+      "gets": "{{month}}. Paid on {{date}}",
+      "question": "If something is not clear, ask HR."
+    },
+    "certificates": {
+      "about": "Your company's HR makes the certificate. You get a notification when it is ready.",
+      "mine": "My certificates",
+      "none": "You have not asked for any yet.",
+      "new": "Ask for a certificate",
+      "which": "Which one",
+      "kinds": {
+        "work": "Certificate of employment",
+        "pay": "Salary certificate"
+      },
+      "where": "Where it is for (optional)",
+      "whereExample": "A bank, an embassy, a kindergarten",
+      "note": "A note to HR (optional)",
+      "ask": "Ask",
+      "sent": "The request went to HR.",
+      "withdrawn": "The request was taken back.",
+      "askedOn": "You asked on {{date}}",
+      "readyOn": "No. {{number}}, {{date}}",
+      "readyPaper": "No. {{number}}, {{date}}. Ready on paper, pick it up from HR",
+      "declinedWhy": "Declined: {{reason}}",
+      "state": {
+        "asked": "being made",
+        "ready": "ready",
+        "declined": "declined",
+        "withdrawn": "taken back"
+      },
+      "hints": {
+        "work": "Where you work and as whom",
+        "pay": "Your monthly salary is in it too"
+      },
+      "forPlace": "For: {{place}}"
+    },
+    "payslip": {
+      "hours": "{{count}} hours",
+      "hours_one": "{{count}} hour",
+      "hours_few": "{{count}} hours",
+      "hours_many": "{{count}} hours",
+      "hours_other": "{{count}} hours",
+      "minutes": "{{count}} minutes",
+      "minutes_one": "{{count}} minute",
+      "minutes_few": "{{count}} minutes",
+      "minutes_many": "{{count}} minutes",
+      "minutes_other": "{{count}} minutes",
+      "byHand": "written by hand",
+      "paid": "Earned",
+      "withheld": "Withheld",
+      "given": "Already paid",
+      "adjust": "Difference for earlier months",
+      "lines": {
+        "salary": "Salary",
+        "addition": "Extra for standing in",
+        "trip": "Days of the trip",
+        "leave": "Leave",
+        "sick": "Illness",
+        "other": "Paid absence",
+        "overtime": "Overtime",
+        "offday": "Work on a day off",
+        "night": "Night work",
+        "bonus": "Bonus",
+        "incomeTax": "Income tax",
+        "social": "Social insurance (DSMF)",
+        "unemployment": "Unemployment insurance",
+        "medical": "Medical insurance",
+        "leavePaid": "Leave pay",
+        "advance": "Advance",
+        "adjust": "Difference: {{month}}"
+      },
+      "how": {
+        "salaryFull": "All {{count}} working days worked",
+        "salaryFull_one": "The whole {{count}} working day worked",
+        "salaryFull_few": "All {{count}} working days worked",
+        "salaryFull_many": "All {{count}} working days worked",
+        "salaryFull_other": "All {{count}} working days worked",
+        "salary": "{{monthly}} : {{of}} working days × {{worked}}",
+        "salaryChanged": "The salary changed in the month, {{monthly}} on average : {{of}} working days × {{worked}}",
+        "leave": "{{count}} days. Average month {{monthly}} : 30.4 × {{count}}",
+        "leave_one": "{{count}} day. Average month {{monthly}} : 30.4 × {{count}}",
+        "leave_few": "{{count}} days. Average month {{monthly}} : 30.4 × {{count}}",
+        "leave_many": "{{count}} days. Average month {{monthly}} : 30.4 × {{count}}",
+        "leave_other": "{{count}} days. Average month {{monthly}} : 30.4 × {{count}}",
+        "trip": "{{count}} working days. Two months {{earned}} : {{of}} working days × {{count}}",
+        "trip_one": "{{count}} working day. Two months {{earned}} : {{of}} working days × {{count}}",
+        "trip_few": "{{count}} working days. Two months {{earned}} : {{of}} working days × {{count}}",
+        "trip_many": "{{count}} working days. Two months {{earned}} : {{of}} working days × {{count}}",
+        "trip_other": "{{count}} working days. Two months {{earned}} : {{of}} working days × {{count}}",
+        "sick": "{{count}} days at {{daily}} a day",
+        "sick_one": "{{count}} day at {{daily}}",
+        "sick_few": "{{count}} days at {{daily}} a day",
+        "sick_many": "{{count}} days at {{daily}} a day",
+        "sick_other": "{{count}} days at {{daily}} a day",
+        "overtime": "{{hours}}, doubled. The month is {{norm}}",
+        "offdayWithin": "{{hours}}, once on top of the salary: within the hours of the month",
+        "offdayOver": "{{hours}}, twice on top of the salary: over the hours of the month",
+        "offdayBoth": "{{within}} once, {{over}} twice",
+        "night": "{{hours}}, +{{rate}}% of the hour",
+        "tax": "On {{base}} less a relief of {{relief}}",
+        "taxPlain": "On {{base}}, with no relief",
+        "share": "{{percent}}% of {{of}}",
+        "order": "Order № {{number}}",
+        "adjust": "The month was counted again: earned {{gross}}, withheld {{withheld}}"
+      }
     }
   }
 }

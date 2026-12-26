@@ -13,19 +13,21 @@ import { hasOfficeAttendanceAccess } from "../../services/attendance-access"
 import { officeAttendanceScope } from "../../services/attendance-session-guard"
 import { attendanceAccessDenied } from "../../services/attendance-requests"
 import { kabinetWall, readKabinetPanel, type KabinetPanel, type KabinetTile, type KabinetWords } from "../../services/kabinet"
+import { forgetKabinetFiles } from "../../services/kabinet-files"
+import { monthTitle } from "../../services/kabinet-papers"
 import { formatLocalizedDate } from "../../lib/format-localized-date"
 import { useAutoRefresh } from "../../hooks/useAutoRefresh"
 import { useHeaderTop, useTabBarPadding } from "../../hooks/useTabBarHeight"
 import { themed } from "../../theme/fieldTheme"
 
-/** A value named `date` is a day key (`2027-01-11`): it is read out as a day of the app's language. */
+/** A value named `date` is a day key (`2027-01-11`), one named `month` a month key: both are read out in the app's language. */
 export function useKabinetWords() {
   const { t, i18n } = useTranslation()
   const day = useCallback((value: string) => formatLocalizedDate(`${value}T12:00:00.000Z`, i18n.language, { day: "numeric", month: "long", timeZone: "UTC" }), [i18n.language])
   const say = useCallback((words: KabinetWords) => {
-    const values = Object.fromEntries(Object.entries(words.values ?? {}).map(([name, value]) => [name, name === "date" && typeof value === "string" ? day(value) : value]))
+    const values = Object.fromEntries(Object.entries(words.values ?? {}).map(([name, value]) => [name, typeof value !== "string" ? value : name === "date" ? day(value) : name === "month" ? monthTitle(value, i18n.language) : value]))
     return String(t(words.key, values))
-  }, [t, day])
+  }, [t, day, i18n.language])
   return { t, say, day, language: i18n.language }
 }
 
@@ -56,6 +58,8 @@ export default function KabinetScreen() {
   }, [allowed])
   useEffect(() => { mounted.current = true; epoch.current += 1; setPanel(null); setDenied(false); return () => { mounted.current = false; epoch.current += 1 } }, [allowed, agent?.id, agent?.organizationId])
   useAutoRefresh(() => { void load(panel !== null) })
+  // A payslip opened by the person before does not stay for the next one (services/kabinet-files.ts).
+  useEffect(() => { void forgetKabinetFiles(); return () => { void forgetKabinetFiles() } }, [agent?.id, agent?.organizationId])
 
   const open = (tile: KabinetTile) => {
     if ("tab" in tile.go) navigation.navigate(tile.go.tab)

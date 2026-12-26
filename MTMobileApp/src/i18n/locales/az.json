@@ -1610,7 +1610,17 @@
       "people_few": "{{count}} nəfər",
       "people_many": "{{count}} nəfər",
       "people_other": "{{count}} nəfər",
-      "noRequests": "boşdur"
+      "noRequests": "boşdur",
+      "pay": "Maaşım",
+      "payDesc": "Hesablama vərəqələri",
+      "certificates": "Arayışlar",
+      "certificatesDesc": "İş yerindən, maaş barədə",
+      "certificatesReady": "{{count}} hazırdır",
+      "certificatesReady_one": "{{count}} hazırdır",
+      "certificatesReady_few": "{{count}} hazırdır",
+      "certificatesReady_many": "{{count}} hazırdır",
+      "certificatesReady_other": "{{count}} hazırdır",
+      "payReady": "{{month}} hazırdır"
     },
     "leave": {
       "about": "Qalıq {{days}} gün · iş ili {{from}} – {{to}}",
@@ -1746,7 +1756,9 @@
     "ask": {
       "kinds": {
         "TIME_CORRECTION": "Vaxtın düzəlişi"
-      }
+      },
+      "withdraw": "Geri götür",
+      "sending": "Göndərilir…"
     },
     "news": {
       "title": "Elanlar və ad günləri",
@@ -1790,6 +1802,10 @@
       "MTM_ATTENDANCE_REQUEST_NOT_FOUND": "Müraciət tapılmadı — geri götürülmüş ola bilər.",
       "MTM_ATTENDANCE_SCOPE_DENIED": "Bu əməkdaş sizin komandanızda deyil.",
       "MTM_ATTENDANCE_BIRTHDAY_UNKNOWN": "Ad gününüz kadrlar şöbəsində hələ yazılmayıb.",
+      "MTM_ATTENDANCE_CERTIFICATE_ASKED": "Bu arayışı artıq istəmisiniz — hazırlanır.",
+      "MTM_ATTENDANCE_CERTIFICATE_DECIDED": "Kadrlar artıq cavab verib. Səhifəni yeniləyin.",
+      "MTM_ATTENDANCE_CERTIFICATE_NOT_FOUND": "Arayış tapılmadı.",
+      "MTM_ATTENDANCE_CERTIFICATE_INVALID": "Xanaları yoxlayın.",
       "generic": "Alınmadı. Yenidən cəhd edin."
     },
     "dossier": {
@@ -1874,7 +1890,119 @@
       "workedHours": "{{hours}} saat {{minutes}} dəq",
       "workedMinutes": "{{minutes}} dəq",
       "approvalKindHours": "{{from}} – {{to}}",
-      "plain": "{{text}}"
+      "plain": "{{text}}",
+      "openPdf": "PDF-i aç",
+      "noFile": "Fayl açılmadı. Yenidən cəhd edin.",
+      "pdfNote": "PDF telefonun öz proqramında açılır: oradan saxlaya və ya göndərə bilərsiniz.",
+      "paidOn": "Ödəniş günü: {{date}}"
+    },
+    "pay": {
+      "about": "Təsdiqlənmiş aylar üzrə hesablama vərəqələriniz. Onları yalnız siz görürsünüz.",
+      "none": "Hələ hazır vərəqə yoxdur. Ay təsdiqlənəndə burada görünəcək və telefona bildiriş gələcək.",
+      "gets": "{{month}}. Ödəniş günü: {{date}}",
+      "question": "Sualınız varsa, kadrlar şöbəsinə müraciət edin."
+    },
+    "certificates": {
+      "about": "Arayışı şirkətinizin kadrlar şöbəsi hazırlayır. Hazır olanda telefona bildiriş gələcək.",
+      "mine": "Arayışlarım",
+      "none": "Hələ arayış istəməmisiniz.",
+      "new": "Arayış istə",
+      "which": "Hansı arayış",
+      "kinds": {
+        "work": "İş yerindən arayış",
+        "pay": "Maaş barədə arayış"
+      },
+      "where": "Hara təqdim edəcəksiniz (istəyə görə)",
+      "whereExample": "Bank, səfirlik, bağça",
+      "note": "Kadrlara qeyd (istəyə görə)",
+      "ask": "İstə",
+      "sent": "Müraciət kadrlar şöbəsinə getdi.",
+      "withdrawn": "Müraciət geri götürüldü.",
+      "askedOn": "{{date}} istəmisiniz",
+      "readyOn": "№ {{number}}, {{date}}",
+      "readyPaper": "№ {{number}}, {{date}}. Kağızda hazırdır, kadrlar şöbəsindən götürün",
+      "declinedWhy": "Verilməyib: {{reason}}",
+      "state": {
+        "asked": "hazırlanır",
+        "ready": "hazırdır",
+        "declined": "verilməyib",
+        "withdrawn": "geri götürülüb"
+      },
+      "hints": {
+        "work": "Harada və kim işlədiyiniz",
+        "pay": "Aylıq maaşınız da yazılır"
+      },
+      "forPlace": "{{place}} üçün"
+    },
+    "payslip": {
+      "hours": "{{count}} saat",
+      "hours_one": "{{count}} saat",
+      "hours_few": "{{count}} saat",
+      "hours_many": "{{count}} saat",
+      "hours_other": "{{count}} saat",
+      "minutes": "{{count}} dəqiqə",
+      "minutes_one": "{{count}} dəqiqə",
+      "minutes_few": "{{count}} dəqiqə",
+      "minutes_many": "{{count}} dəqiqə",
+      "minutes_other": "{{count}} dəqiqə",
+      "byHand": "əl ilə yazılıb",
+      "paid": "Hesablanıb",
+      "withheld": "Tutulub",
+      "given": "Artıq verilib",
+      "adjust": "Əvvəlki ayların fərqi",
+      "lines": {
+        "salary": "Maaş",
+        "addition": "Əvəzetmə üçün əlavə",
+        "trip": "Ezamiyyət günləri",
+        "leave": "Məzuniyyət",
+        "sick": "Xəstəlik",
+        "other": "Ödənişli gün",
+        "overtime": "Artıq iş",
+        "offday": "İstirahət günü işi",
+        "night": "Gecə işi",
+        "bonus": "Mükafat",
+        "incomeTax": "Gəlir vergisi",
+        "social": "Sosial sığorta (DSMF)",
+        "unemployment": "İşsizlikdən sığorta",
+        "medical": "Tibbi sığorta",
+        "leavePaid": "Məzuniyyət pulu",
+        "advance": "Avans",
+        "adjust": "Fərq: {{month}}"
+      },
+      "how": {
+        "salaryFull": "Bütün {{count}} iş günü işlənib",
+        "salaryFull_one": "Bütün {{count}} iş günü işlənib",
+        "salaryFull_few": "Bütün {{count}} iş günü işlənib",
+        "salaryFull_many": "Bütün {{count}} iş günü işlənib",
+        "salaryFull_other": "Bütün {{count}} iş günü işlənib",
+        "salary": "{{monthly}} : {{of}} iş günü × {{worked}} gün",
+        "salaryChanged": "Ay ərzində maaş dəyişib, orta {{monthly}} : {{of}} iş günü × {{worked}} gün",
+        "leave": "{{count}} gün. Orta aylıq {{monthly}} : 30,4 × {{count}}",
+        "leave_one": "{{count}} gün. Orta aylıq {{monthly}} : 30,4 × {{count}}",
+        "leave_few": "{{count}} gün. Orta aylıq {{monthly}} : 30,4 × {{count}}",
+        "leave_many": "{{count}} gün. Orta aylıq {{monthly}} : 30,4 × {{count}}",
+        "leave_other": "{{count}} gün. Orta aylıq {{monthly}} : 30,4 × {{count}}",
+        "trip": "{{count}} iş günü. Son iki ay {{earned}} : {{of}} iş günü × {{count}}",
+        "trip_one": "{{count}} iş günü. Son iki ay {{earned}} : {{of}} iş günü × {{count}}",
+        "trip_few": "{{count}} iş günü. Son iki ay {{earned}} : {{of}} iş günü × {{count}}",
+        "trip_many": "{{count}} iş günü. Son iki ay {{earned}} : {{of}} iş günü × {{count}}",
+        "trip_other": "{{count}} iş günü. Son iki ay {{earned}} : {{of}} iş günü × {{count}}",
+        "sick": "{{count}} gün, bir gün {{daily}}",
+        "sick_one": "{{count}} gün, bir gün {{daily}}",
+        "sick_few": "{{count}} gün, bir gün {{daily}}",
+        "sick_many": "{{count}} gün, bir gün {{daily}}",
+        "sick_other": "{{count}} gün, bir gün {{daily}}",
+        "overtime": "{{hours}}, iki qat. Ayın norması {{norm}}",
+        "offdayWithin": "{{hours}}, maaşın üstünə bir qat: ayın norması dolmayıb",
+        "offdayOver": "{{hours}}, maaşın üstünə iki qat: ayın normasından artıqdır",
+        "offdayBoth": "{{within}} bir qat, {{over}} iki qat",
+        "night": "{{hours}}, saatın +{{rate}} %-i",
+        "tax": "{{base}} gəlirdən {{relief}} güzəşt çıxılıb",
+        "taxPlain": "{{base}} gəlirdən, güzəştsiz",
+        "share": "{{of}} məbləğin {{percent}} %-i",
+        "order": "Əmr № {{number}}",
+        "adjust": "Ay yenidən hesablanıb: hesablama {{gross}}, tutulma {{withheld}}"
+      }
     }
   }
 }

@@ -18,7 +18,9 @@ class AttendanceApplication : Application(), ReactApplication {
         getDefaultReactHost(context = applicationContext, packageList = PackageList(this).packages.apply {
             add(object : ReactPackage {
                 override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> =
-                    listOf(FieldNetworkModule(context), FieldAppearanceModule(context), FieldPushModule(context), AttendanceIdentity(context))
+                    listOf(FieldNetworkModule(context), FieldAppearanceModule(context), FieldPushModule(context), AttendanceIdentity(context),
+                        // «Kabinetim» hands a payslip or a certificate to the phone's PDF app (2026-12-26).
+                        PresentationFilesModule(context))
                 override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> = emptyList()
             })
         })

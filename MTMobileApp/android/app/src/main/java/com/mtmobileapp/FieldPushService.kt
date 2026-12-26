@@ -55,7 +55,7 @@ class FieldPushService : FirebaseMessagingService() {
     // phone is allowed to draw the notification.
     FieldPushModule.announceMessage()
     if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) return
-    FieldNotificationReceiver.post(this, id, title, body, channel, message.data["target"])
+    FieldNotificationReceiver.post(this, id, title, body, channel, message.data["target"], message.data["section"])
   }
 
   /**
@@ -165,16 +165,21 @@ class FieldPushModule(
   /**
    * The screen a tapped notification leads to, once. A push drawn by the app
    * carries it as `pushTarget`; one the system drew while the app was closed
-   * carries the push data itself, `target` among it.
+   * carries the push data itself, `target` among it. A push about one part of
+   * that screen (a payslip, a certificate — 2026-12-26) names it as `section`:
+   * the answer is then «target/section».
    */
   @ReactMethod
   fun consumeOpenedTarget(promise: Promise) {
     try {
       val intent = reactContext.currentActivity?.intent
       val target = intent?.getStringExtra(FieldNotificationReceiver.EXTRA_PUSH_TARGET) ?: intent?.getStringExtra("target")
+      val section = intent?.getStringExtra(FieldNotificationReceiver.EXTRA_PUSH_SECTION) ?: intent?.getStringExtra("section")
       intent?.removeExtra(FieldNotificationReceiver.EXTRA_PUSH_TARGET)
+      intent?.removeExtra(FieldNotificationReceiver.EXTRA_PUSH_SECTION)
       intent?.removeExtra("target")
-      promise.resolve(target)
+      intent?.removeExtra("section")
+      promise.resolve(if (target != null && !section.isNullOrBlank()) "$target/$section" else target)
     } catch (error: Throwable) {
       promise.resolve(null)
     }

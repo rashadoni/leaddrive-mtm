@@ -1610,7 +1610,17 @@
       "people_few": "{{count}} человека",
       "people_many": "{{count}} человек",
       "people_other": "{{count}} человека",
-      "noRequests": "пусто"
+      "noRequests": "пусто",
+      "pay": "Моя зарплата",
+      "payDesc": "Расчётные листы",
+      "certificates": "Справки",
+      "certificatesDesc": "С места работы, о зарплате",
+      "certificatesReady": "{{count}} готовы",
+      "certificatesReady_one": "{{count}} готова",
+      "certificatesReady_few": "{{count}} готовы",
+      "certificatesReady_many": "{{count}} готово",
+      "certificatesReady_other": "{{count}} готовы",
+      "payReady": "{{month}} — готов"
     },
     "leave": {
       "about": "Остаток {{days}} дн. · рабочий год {{from}} – {{to}}",
@@ -1746,7 +1756,9 @@
     "ask": {
       "kinds": {
         "TIME_CORRECTION": "Исправление времени"
-      }
+      },
+      "withdraw": "Отозвать",
+      "sending": "Отправляем…"
     },
     "news": {
       "title": "Объявления и дни рождения",
@@ -1790,6 +1802,10 @@
       "MTM_ATTENDANCE_REQUEST_NOT_FOUND": "Заявка не найдена — возможно, её отозвали.",
       "MTM_ATTENDANCE_SCOPE_DENIED": "Этот сотрудник не в вашей команде.",
       "MTM_ATTENDANCE_BIRTHDAY_UNKNOWN": "Ваш день рождения ещё не записан в отделе кадров.",
+      "MTM_ATTENDANCE_CERTIFICATE_ASKED": "Вы уже просили эту справку — она готовится.",
+      "MTM_ATTENDANCE_CERTIFICATE_DECIDED": "Кадры уже ответили. Обновите страницу.",
+      "MTM_ATTENDANCE_CERTIFICATE_NOT_FOUND": "Справка не найдена.",
+      "MTM_ATTENDANCE_CERTIFICATE_INVALID": "Проверьте поля.",
       "generic": "Не получилось. Попробуйте ещё раз."
     },
     "dossier": {
@@ -1874,7 +1890,119 @@
       "workedHours": "{{hours}} ч {{minutes}} мин",
       "workedMinutes": "{{minutes}} мин",
       "approvalKindHours": "{{from}} – {{to}}",
-      "plain": "{{text}}"
+      "plain": "{{text}}",
+      "openPdf": "Открыть PDF",
+      "noFile": "Файл не открылся. Попробуйте ещё раз.",
+      "pdfNote": "PDF откроется в программе телефона: оттуда его можно сохранить или отправить.",
+      "paidOn": "Выплата {{date}}"
+    },
+    "pay": {
+      "about": "Ваши расчётные листы за утверждённые месяцы. Их видите только вы.",
+      "none": "Готовых листов пока нет. Когда месяц утвердят, лист появится здесь и придёт уведомление.",
+      "gets": "{{month}}. Выплата {{date}}",
+      "question": "Если что-то непонятно, спросите отдел кадров."
+    },
+    "certificates": {
+      "about": "Справку готовит отдел кадров вашей компании. Когда будет готова, придёт уведомление.",
+      "mine": "Мои справки",
+      "none": "Вы ещё не просили справок.",
+      "new": "Попросить справку",
+      "which": "Какая справка",
+      "kinds": {
+        "work": "С места работы",
+        "pay": "О зарплате"
+      },
+      "where": "Куда предъявите (по желанию)",
+      "whereExample": "Банк, посольство, детский сад",
+      "note": "Заметка кадрам (по желанию)",
+      "ask": "Попросить",
+      "sent": "Просьба ушла в отдел кадров.",
+      "withdrawn": "Просьба отозвана.",
+      "askedOn": "Вы просили {{date}}",
+      "readyOn": "№ {{number}}, {{date}}",
+      "readyPaper": "№ {{number}}, {{date}}. Готова на бумаге, заберите в отделе кадров",
+      "declinedWhy": "Не выдана: {{reason}}",
+      "state": {
+        "asked": "готовится",
+        "ready": "готова",
+        "declined": "не выдана",
+        "withdrawn": "отозвана"
+      },
+      "hints": {
+        "work": "Где и кем вы работаете",
+        "pay": "В ней есть и месячный оклад"
+      },
+      "forPlace": "Куда: {{place}}"
+    },
+    "payslip": {
+      "hours": "{{count}} часа",
+      "hours_one": "{{count}} час",
+      "hours_few": "{{count}} часа",
+      "hours_many": "{{count}} часов",
+      "hours_other": "{{count}} часа",
+      "minutes": "{{count}} минуты",
+      "minutes_one": "{{count}} минута",
+      "minutes_few": "{{count}} минуты",
+      "minutes_many": "{{count}} минут",
+      "minutes_other": "{{count}} минуты",
+      "byHand": "написано вручную",
+      "paid": "Начислено",
+      "withheld": "Удержано",
+      "given": "Уже выдано",
+      "adjust": "Разница за прошлые месяцы",
+      "lines": {
+        "salary": "Оклад",
+        "addition": "Доплата за замещение",
+        "trip": "Дни командировки",
+        "leave": "Отпуск",
+        "sick": "Больничный",
+        "other": "Оплаченное отсутствие",
+        "overtime": "Сверхурочно",
+        "offday": "Работа в выходной",
+        "night": "Ночная работа",
+        "bonus": "Премия",
+        "incomeTax": "Подоходный налог",
+        "social": "Соцстрах (DSMF)",
+        "unemployment": "Страхование от безработицы",
+        "medical": "Медстрахование",
+        "leavePaid": "Отпускные",
+        "advance": "Аванс",
+        "adjust": "Разница: {{month}}"
+      },
+      "how": {
+        "salaryFull": "Отработаны все {{count}} рабочих дня",
+        "salaryFull_one": "Отработан весь {{count}} рабочий день",
+        "salaryFull_few": "Отработаны все {{count}} рабочих дня",
+        "salaryFull_many": "Отработаны все {{count}} рабочих дней",
+        "salaryFull_other": "Отработаны все {{count}} рабочих дня",
+        "salary": "{{monthly}} : {{of}} рабочих дней × {{worked}}",
+        "salaryChanged": "Оклад менялся в течение месяца, в среднем {{monthly}} : {{of}} рабочих дней × {{worked}}",
+        "leave": "{{count}} дня. Средний месяц {{monthly}} : 30,4 × {{count}}",
+        "leave_one": "{{count}} день. Средний месяц {{monthly}} : 30,4 × {{count}}",
+        "leave_few": "{{count}} дня. Средний месяц {{monthly}} : 30,4 × {{count}}",
+        "leave_many": "{{count}} дней. Средний месяц {{monthly}} : 30,4 × {{count}}",
+        "leave_other": "{{count}} дня. Средний месяц {{monthly}} : 30,4 × {{count}}",
+        "trip": "{{count}} рабочих дня. За два месяца {{earned}} : {{of}} рабочих дней × {{count}}",
+        "trip_one": "{{count}} рабочий день. За два месяца {{earned}} : {{of}} рабочих дней × {{count}}",
+        "trip_few": "{{count}} рабочих дня. За два месяца {{earned}} : {{of}} рабочих дней × {{count}}",
+        "trip_many": "{{count}} рабочих дней. За два месяца {{earned}} : {{of}} рабочих дней × {{count}}",
+        "trip_other": "{{count}} рабочих дня. За два месяца {{earned}} : {{of}} рабочих дней × {{count}}",
+        "sick": "{{count}} дня, день {{daily}}",
+        "sick_one": "{{count}} день, день {{daily}}",
+        "sick_few": "{{count}} дня, день {{daily}}",
+        "sick_many": "{{count}} дней, день {{daily}}",
+        "sick_other": "{{count}} дня, день {{daily}}",
+        "overtime": "{{hours}}, вдвойне. Норма месяца {{norm}}",
+        "offdayWithin": "{{hours}}, один раз сверх оклада: норма месяца не выработана",
+        "offdayOver": "{{hours}}, дважды сверх оклада: больше нормы месяца",
+        "offdayBoth": "{{within}} один раз, {{over}} дважды",
+        "night": "{{hours}}, +{{rate}} % часа",
+        "tax": "С {{base}} за вычетом льготы {{relief}}",
+        "taxPlain": "С {{base}}, без льготы",
+        "share": "{{percent}} % от {{of}}",
+        "order": "Приказ № {{number}}",
+        "adjust": "Месяц пересчитан: начислено {{gross}}, удержано {{withheld}}"
+      }
     }
   }
 }

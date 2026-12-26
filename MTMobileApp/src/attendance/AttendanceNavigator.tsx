@@ -23,7 +23,7 @@ import KabinetScreen from "../screens/attendance/KabinetScreen"
 import KabinetSectionScreen from "../screens/attendance/KabinetSectionScreen"
 import { TimePresentation, timeColor } from "./ui/TimeUI"
 import { ATTENDANCE_APP, attendanceTabs } from "./profile"
-import { consumeOpenedPushTarget, timeRouteForPushTarget } from "./push-open"
+import { consumeOpenedPushTarget, kabinetSectionForPushTarget, timeRouteForPushTarget } from "./push-open"
 
 const Tab = createBottomTabNavigator(), Stack = createNativeStackNavigator()
 const CompactWorkday = () => <AttendanceWorkdayScreen compact />
@@ -73,8 +73,10 @@ export default function AttendanceNavigator() {
     if (!navigationReady || !auth.isLoggedIn || !tabs.length) return
     let mounted = true
     const open = () => { void consumeOpenedPushTarget().then(target => {
-      const route = timeRouteForPushTarget(target)
-      if (mounted && route && tabs.includes(route) && navigation.current?.isReady()) navigation.current.navigate("Main", { screen: route })
+      const route = timeRouteForPushTarget(target), section = kabinetSectionForPushTarget(target)
+      if (!mounted || !route || !tabs.includes(route) || !navigation.current?.isReady()) return
+      navigation.current.navigate("Main", { screen: route })
+      if (section) navigation.current.navigate("KabinetSection", { section })
     }) }
     open()
     const lifecycle = AppState.addEventListener("change", next => { if (next === "active") open() })
