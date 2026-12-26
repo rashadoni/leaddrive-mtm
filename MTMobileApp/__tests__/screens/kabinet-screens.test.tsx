@@ -23,7 +23,10 @@ jest.mock("../../src/services/api", () => ({ api: {
   getKabinetPanel: jest.fn(), getKabinetDocuments: jest.fn(), openKabinetSigning: jest.fn(), openKabinetCopy: jest.fn(), getKabinetMyData: jest.fn(),
   getKabinetMonth: jest.fn(), getKabinetColleagues: jest.fn(), getKabinetTeamLeave: jest.fn(), getKabinetTeamToday: jest.fn(),
   getKabinetApprovals: jest.fn(), decideKabinetApproval: jest.fn(), getKabinetAnnouncements: jest.fn(), setKabinetBirthdayHidden: jest.fn(),
+  getKabinetPay: jest.fn(), getKabinetCertificates: jest.fn(), askKabinetCertificate: jest.fn(), withdrawKabinetCertificate: jest.fn(),
 } }))
+const mockOpenFile = jest.fn(), mockForgetFiles = jest.fn()
+jest.mock("../../src/services/kabinet-files", () => ({ openKabinetFile: (...args: unknown[]) => mockOpenFile(...args), forgetKabinetFiles: () => mockForgetFiles() }))
 jest.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: mockNavigate, goBack: mockGoBack }) }))
 jest.mock("../../src/hooks/useTabBarHeight", () => ({ useHeaderTop: () => 12, useTabBarPadding: () => 24 }))
 // The screens load on focus: here, once, as the first focus would.
@@ -52,7 +55,7 @@ const panel = {
   today: { date: "2027-01-11", status: "STARTED", startedAt: "2027-01-11T05:02:00.000Z", completedAt: null, workedSeconds: 7200 },
   leave: { state: "READY", hireDate: "2024-03-03", workYear: { from: "2026-03-03", to: "2027-03-02" }, baseDays: 21, extraDays: 0, carryDays: 0, entitledDays: 21, usedDays: 7, plannedDays: 0, remainingDays: 14, eligibleFrom: null },
   documents: { turn: 1, signed: 1, first: { id: "cdocturn000000000000000001", title: "Məzuniyyət əmri № 47-M" } },
-  requests: { pending: 0 }, file: { percent: 100, missing: 0 }, month: { workedDays: 7, lateCount: 1 }, colleagues: 3, lead: null, requestKinds: [],
+  requests: { pending: 0 }, file: { percent: 100, missing: 0 }, month: { workedDays: 7, lateCount: 1 }, colleagues: 3, lead: null, requestKinds: [], pay: "2026-12", certificates: { waiting: 1, ready: 0 },
 }
 const documents = {
   toSign: [
@@ -229,3 +232,117 @@ it("shows «Elanlar və ad günləri» on the wall and every announcement with i
   expect(texts(tree)).toContain("gizlədilib")
 })
 
+// ── «Maaşım» and «Arayışlar» (owner, 2026-12-26) ────────────────────────────────────────────────────────────
+
+const slip = (month: string, pay: number, lines: unknown[]) => ({ month, paidOn: `${month}-28`, currency: "AZN", result: { lines, gross: 0, withheld: 0, held: 0, given: 0, adjust: 0, pay, employer: null, complete: true, notes: [] } })
+const december = slip("2026-12", 74_350, [
+  { key: "salary", section: "paid", name: null, cents: 118_182, how: { kind: "salary", monthly: 130_000, worked: 20, of: 22, changed: false }, hand: false },
+  { key: "leave", section: "paid", name: null, cents: 21_382, how: { kind: "leave", monthly: 130_000, days: 5 }, hand: false },
+  { key: "bonus.0", section: "paid", name: null, cents: 10_000, how: { kind: "order", number: "4-M" }, hand: false },
+  { key: "extra.0", section: "paid", name: "Yol pulu", cents: 2_000, how: null, hand: true },
+  { key: "incomeTax", section: "withheld", name: null, cents: 2_346, how: { kind: "tax", base: 98_200, relief: 20_000 }, hand: false },
+  { key: "unemployment", section: "withheld", name: null, cents: 758, how: { kind: "share", percent: 0.5, of: 151_564 }, hand: false },
+  { key: "advance", section: "given", name: null, cents: 50_000, how: { kind: "on", day: "2026-12-15" }, hand: false },
+  { key: "adjust.2026-11", section: "adjust", name: null, cents: -1_200, how: { kind: "adjust", gross: -1_500, withheld: -300 }, hand: false },
+])
+const november = slip("2026-11", 110_000, [{ key: "salary", section: "paid", name: null, cents: 130_000, how: { kind: "salary", monthly: 130_000, worked: 21, of: 21, changed: false }, hand: false }])
+
+it("says on the wall which month's payslip is ready and opens «Maaşım»; the sum is not on the wall", async () => {
+  const tree = await render(<KabinetScreen />)
+  expect(node(tree, "kabinet-tile-pay-desc").props.children).toBe("Dekabr 2026 hazırdır")
+  expect(node(tree, "kabinet-tile-certificates-desc").props.children).toBe("1 baxılır")
+  await press(tree, "kabinet-tile-pay")
+  expect(mockNavigate).toHaveBeenLastCalledWith("KabinetSection", { section: "pay" })
+  // A payslip the person before opened does not stay on the phone.
+  expect(mockForgetFiles).toHaveBeenCalled()
+})
+
+it("shows the newest payslip with how each line came out, and the earlier month by the arrow", async () => {
+  ;(api.getKabinetPay as jest.Mock).mockResolvedValue({ success: true, data: { slips: [december, november] } })
+  const tree = await section("pay")
+  expect(node(tree, "kabinet-pay-sum").props.children).toBe("743,50\u00a0₼")
+  const shown = texts(tree)
+  expect(shown).toContain("Dekabr 2026. Ödəniş günü: 28 dekabr")
+  expect(shown).toContain("1\u00a0300,00\u00a0₼ : 22 iş günü × 20 gün")
+  expect(shown).toContain("5 gün. Orta aylıq 1\u00a0300,00\u00a0₼ : 30,4 × 5")
+  expect(shown).toContain("Əmr № 4-M")
+  expect(shown).toContain("Yol pulu")
+  expect(shown).toContain("982,00\u00a0₼ gəlirdən 200,00\u00a0₼ güzəşt çıxılıb")
+  expect(shown).toContain("1\u00a0515,64\u00a0₼ məbləğin 0,5 %-i")
+  expect(shown).toContain("Fərq: noyabr")
+  // What is held back and what was paid already are taken off; a difference against the person is a minus too.
+  for (const sum of ["1\u00a0181,82", "−23,46", "−500,00", "−12,00"]) expect(shown.split("\n")).toContain(sum)
+  await press(tree, "kabinet-pay-older")
+  expect(node(tree, "kabinet-pay-month").props.children).toBe("Noyabr 2026")
+  expect(node(tree, "kabinet-pay-sum").props.children).toBe("1\u00a0100,00\u00a0₼")
+  expect(texts(tree)).toContain("Bütün 21 iş günü işlənib")
+  expect(node(tree, "kabinet-pay-part-withheld")).toBeUndefined()
+  await press(tree, "kabinet-pay-file")
+  expect(mockOpenFile).toHaveBeenCalledWith("org-fixture:office-fixture", { kind: "pay", month: "2026-11", name: "Maaşım 2026-11" })
+})
+
+it("says there is no payslip yet, and that a file did not open", async () => {
+  ;(api.getKabinetPay as jest.Mock).mockResolvedValue({ success: true, data: { slips: [] } })
+  expect(texts(await section("pay"))).toContain(az.kabinet.pay.none)
+  ;(api.getKabinetPay as jest.Mock).mockResolvedValue({ success: true, data: { slips: [november] } })
+  mockOpenFile.mockRejectedValueOnce(new Error("offline"))
+  const tree = await section("pay")
+  expect(node(tree, "kabinet-pay-older")).toBeUndefined()
+  await press(tree, "kabinet-pay-file")
+  expect(node(tree, "kabinet-pay-problem").props.children).toBe(az.kabinet.app.noFile)
+})
+
+const certificate = (id: string, patch: Record<string, unknown> = {}) => ({ id, kind: "work", state: "asked", addressee: "Bank", askedAt: "2027-01-10T06:00:00.000Z", number: null, issuedOn: null, delivery: null, declineReason: null, ...patch })
+const certificates = [
+  certificate("cert-asked"),
+  certificate("cert-file", { kind: "pay", state: "ready", addressee: "Səfirlik", number: "5-A", issuedOn: "2027-01-08", delivery: "file" }),
+  certificate("cert-paper", { state: "ready", addressee: "", number: "4-A", issuedOn: "2027-01-05", delivery: "paper" }),
+  certificate("cert-declined", { state: "declined", declineReason: "Sınaq müddəti" }),
+]
+
+it("lists every certificate by what became of it, and opens the ready file", async () => {
+  ;(api.getKabinetCertificates as jest.Mock).mockResolvedValue({ success: true, data: { certificates } })
+  const tree = await section("certificates")
+  const shown = texts(tree)
+  expect(shown).toContain("İş yerindən arayış · Bank")
+  expect(shown).toContain("10 yanvar istəmisiniz")
+  expect(shown).toContain("№ 5-A, 8 yanvar")
+  expect(shown).toContain("№ 4-A, 5 yanvar. Kağızda hazırdır, kadrlar şöbəsindən götürün")
+  expect(shown).toContain("Verilməyib: Sınaq müddəti")
+  // A printed one is not a file, and only a request HR have not answered can be taken back.
+  expect(node(tree, "kabinet-certificate-file-cert-paper")).toBeUndefined()
+  expect(node(tree, "kabinet-certificate-withdraw-cert-file")).toBeUndefined()
+  await press(tree, "kabinet-certificate-file-cert-file")
+  expect(mockOpenFile).toHaveBeenCalledWith("org-fixture:office-fixture", { kind: "certificate", id: "cert-file", name: "Maaş barədə arayış 5-A" })
+})
+
+it("asks for the certificate the person tapped, and takes a waiting one back", async () => {
+  ;(api.getKabinetCertificates as jest.Mock).mockResolvedValue({ success: true, data: { certificates: [] } })
+  ;(api.askKabinetCertificate as jest.Mock).mockResolvedValue({ success: true, data: certificate("cert-new", { kind: "pay" }) })
+  const tree = await section("certificates")
+  expect(texts(tree)).toContain(az.kabinet.certificates.none)
+  expect(node(tree, "kabinet-certificate-form")).toBeUndefined()
+  await press(tree, "kabinet-certificate-kind-pay")
+  await type(tree, "kabinet-certificate-where", " Bank ")
+  ;(api.getKabinetCertificates as jest.Mock).mockResolvedValue({ success: true, data: { certificates: [certificate("cert-new", { kind: "pay" })] } })
+  await press(tree, "kabinet-certificate-ask")
+  expect(api.askKabinetCertificate).toHaveBeenCalledWith({ kind: "pay", addressee: "Bank", note: "" }, expect.any(Function))
+  expect(node(tree, "kabinet-certificates-notice").props.children).toBe(az.kabinet.certificates.sent)
+  expect(node(tree, "kabinet-certificate-form")).toBeUndefined()
+  ;(api.withdrawKabinetCertificate as jest.Mock).mockResolvedValue({ success: true, data: { id: "cert-new" } })
+  await press(tree, "kabinet-certificate-withdraw-cert-new")
+  expect(api.withdrawKabinetCertificate).toHaveBeenCalledWith("cert-new", expect.any(Function))
+  expect(node(tree, "kabinet-certificates-notice").props.children).toBe(az.kabinet.certificates.withdrawn)
+})
+
+it("says the same certificate already waits, keeps what was typed and reads the list again", async () => {
+  ;(api.getKabinetCertificates as jest.Mock).mockResolvedValue({ success: true, data: { certificates: [] } })
+  ;(api.askKabinetCertificate as jest.Mock).mockRejectedValue(Object.assign(new Error("Conflict"), { status: 409, code: "MTM_ATTENDANCE_CERTIFICATE_ASKED" }))
+  const tree = await section("certificates")
+  await press(tree, "kabinet-certificate-kind-work")
+  await type(tree, "kabinet-certificate-where", "Bağça")
+  await press(tree, "kabinet-certificate-ask")
+  expect(node(tree, "kabinet-certificates-notice").props.children).toBe(az.kabinet.errors.MTM_ATTENDANCE_CERTIFICATE_ASKED)
+  expect(node(tree, "kabinet-certificate-where").props.value).toBe("Bağça")
+  expect(api.getKabinetCertificates).toHaveBeenCalledTimes(2)
+})

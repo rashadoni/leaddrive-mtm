@@ -1,5 +1,5 @@
 import { NativeModules } from "react-native"
-import { consumeOpenedPushTarget, timeRouteForPushTarget } from "../../src/attendance/push-open"
+import { consumeOpenedPushTarget, kabinetSectionForPushTarget, timeRouteForPushTarget } from "../../src/attendance/push-open"
 
 // Owner, 2026-11-03: an explanation request from HR arrived in Time without a
 // notification, «надо посмотреть, откроется ли та страница».
@@ -15,6 +15,16 @@ describe("Time notification taps", () => {
     expect(timeRouteForPushTarget("OwnKabinet")).toBe("OwnKabinet")
     for (const target of ["Messages", "Route", "Tasks", "toString", "__proto__", "", null, undefined, 7])
       expect(timeRouteForPushTarget(target)).toBeNull()
+  })
+
+  it("leads a ready payslip and an answered certificate into their own section of «Kabinet»", () => {
+    expect(timeRouteForPushTarget("OwnKabinet/pay")).toBe("OwnKabinet")
+    expect(kabinetSectionForPushTarget("OwnKabinet/pay")).toBe("pay")
+    expect(kabinetSectionForPushTarget("OwnKabinet/certificates")).toBe("certificates")
+    // A section this version does not know opens the wall, which names what is new.
+    expect(timeRouteForPushTarget("OwnKabinet/bonus")).toBe("OwnKabinet")
+    for (const target of ["OwnKabinet", "OwnKabinet/bonus", "OwnKabinet/pay/x", "AttendanceRequests/pay", "pay", "", null, 7])
+      expect(kabinetSectionForPushTarget(target)).toBeNull()
   })
 
   it("reads the opening notification's target once from the native module", async () => {

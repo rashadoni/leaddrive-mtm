@@ -852,6 +852,26 @@ class ApiClient {
   setKabinetBirthdayHidden(hidden: boolean, guard: () => void) {
     return this.request("/mobile/route-field/attendance/birthday", { method: "POST", body: JSON.stringify({ hidden }) }, 20_000, 2, guard)
   }
+  /** «Maaşım»: the person's own approved payslips (leaddrive-v2 src/lib/mtm/payroll-store.ts). */
+  getKabinetPay(guard: () => void) {
+    return this.request("/mobile/route-field/attendance/pay", {}, 20_000, 2, guard)
+  }
+  /** «Arayışlar»: the certificates the person asked HR for (leaddrive-v2 src/lib/mtm/certificates-store.ts). */
+  getKabinetCertificates(guard: () => void) {
+    return this.request("/mobile/route-field/attendance/certificates", {}, 20_000, 2, guard)
+  }
+  askKabinetCertificate(input: import("./kabinet-papers").KabinetCertificateAsk, guard: () => void) {
+    return this.request("/mobile/route-field/attendance/certificates", { method: "POST", body: JSON.stringify(input) }, 20_000, 2, guard)
+  }
+  withdrawKabinetCertificate(id: string, guard: () => void) {
+    return this.request(`/mobile/route-field/attendance/certificates/${encodeURIComponent(id)}`, { method: "DELETE" }, 20_000, 2, guard)
+  }
+  /** Where a payslip or a certificate is read as a PDF: the address and the headers of the signed-in person. */
+  kabinetFileSource(file: import("./kabinet-files").KabinetFile): { uri: string; headers: Record<string, string> } | null {
+    if (!this.baseUrl || !this.token) return null
+    const path = file.kind === "pay" ? `pay/file?month=${encodeURIComponent(file.month)}` : `certificates/${encodeURIComponent(file.id)}/file`
+    return { uri: `${this.baseForApiVersion(2)}/mobile/route-field/attendance/${path}`, headers: { Authorization: `Bearer ${this.token}`, "x-field-apk-version": clientApkVersion() } }
+  }
   uploadAttendanceDocument(clientRequestId: string, clientAttachmentId: string, path: string, guard: () => void) {
     const body = new FormData()
     body.append("clientRequestId", clientRequestId)

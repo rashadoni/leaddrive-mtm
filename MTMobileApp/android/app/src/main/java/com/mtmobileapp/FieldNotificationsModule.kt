@@ -271,12 +271,18 @@ class FieldNotificationReceiver : BroadcastReceiver() {
     /** Where a tap leads (`target` of the push); the app reads it through FieldPush.consumeOpenedTarget. */
     const val EXTRA_PUSH_TARGET = "pushTarget"
 
-    fun post(context: Context, id: String, title: String, body: String, channelId: String, target: String? = null) {
+    /** The part of that screen the push is about (`section`), when it names one. */
+    const val EXTRA_PUSH_SECTION = "pushSection"
+
+    fun post(context: Context, id: String, title: String, body: String, channelId: String, target: String? = null, section: String? = null) {
       val manager = NotificationManagerCompat.from(context)
       if (!manager.areNotificationsEnabled()) return
       ensureChannel(context, channelId)
       val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
-        ?.apply { if (target != null) putExtra(EXTRA_PUSH_TARGET, target) }
+        ?.apply {
+          if (target != null) putExtra(EXTRA_PUSH_TARGET, target)
+          if (target != null && section != null) putExtra(EXTRA_PUSH_SECTION, section)
+        }
       val contentIntent = launch?.let {
         PendingIntent.getActivity(
           context,

@@ -13,6 +13,11 @@ import {
   readKabinetMonth, readKabinetMyData, readKabinetNews, readKabinetPanel, readKabinetTeamLeave, readKabinetTeamToday, setKabinetBirthdayHidden,
   type KabinetApproval, type KabinetSection,
 } from "../../services/kabinet"
+import { openKabinetFile, type KabinetFile } from "../../services/kabinet-files"
+import {
+  askKabinetCertificate, CERTIFICATE_ADDRESSEE_MAX, CERTIFICATE_KINDS, CERTIFICATE_NOTE_MAX, moneyText, monthTitle, payslipWords, readKabinetCertificates, readKabinetPay, sumText,
+  withdrawKabinetCertificate, type CertificateKind, type KabinetCertificate, type PayslipSection,
+} from "../../services/kabinet-papers"
 import { formatLocalizedDate } from "../../lib/format-localized-date"
 import { useAutoRefresh } from "../../hooks/useAutoRefresh"
 import { useHeaderTop } from "../../hooks/useTabBarHeight"
@@ -21,7 +26,7 @@ import { useKabinetWords } from "./KabinetScreen"
 
 type Words = ReturnType<typeof useKabinetWords>
 const TITLES: Record<KabinetSection, string> = {
-  sign: "kabinet.tiles.sign", docs: "kabinet.tiles.docs", me: "kabinet.tiles.me", tabel: "kabinet.tiles.tabel", leave: "kabinet.tiles.leave",
+  sign: "kabinet.tiles.sign", docs: "kabinet.tiles.docs", me: "kabinet.tiles.me", tabel: "kabinet.tiles.tabel", pay: "kabinet.tiles.pay", certificates: "kabinet.tiles.certificates", leave: "kabinet.tiles.leave",
   colleagues: "kabinet.tiles.colleagues", approvals: "kabinet.tiles.approvals", team: "kabinet.tiles.team", news: "kabinet.news.allTitle",
 }
 
@@ -83,6 +88,31 @@ function useLinkAction(words: Words, open: (scope: string, id: string) => Promis
     } finally { setBusy(null) }
   }
   return { busy, problem, run }
+}
+
+/** «PDF-i aç»: a payslip or a certificate in the phone's own PDF app; a file that did not open says so. */
+function useFileAction(words: Words) {
+  const [busy, setBusy] = useState<string | null>(null), [problem, setProblem] = useState<string | null>(null)
+  const run = async (id: string, file: KabinetFile) => {
+    if (busy) return
+    setBusy(id); setProblem(null)
+    try { await openKabinetFile(officeAttendanceScope(), file) } catch (failure) {
+      setProblem((failure as { code?: string })?.code?.startsWith("MTM_ATTENDANCE_") ? refusalText(words, failure) : String(words.t("kabinet.app.noFile")))
+    } finally { setBusy(null) }
+  }
+  return { busy, problem, run }
+}
+
+/** «‹ Yanvar 2027 ›»: `months` newest first, as the server lists them. */
+function MonthSwitch({ words, id, title, months, month, onPick }: { words: Words; id: string; title: string; months: readonly string[]; month: string; onPick: (month: string) => void }) {
+  const at = months.indexOf(month), older = at >= 0 ? months[at + 1] : undefined, newer = at > 0 ? months[at - 1] : undefined
+  return <View style={styles.monthRow}>
+    <Pressable testID={`${id}-older`} accessibilityRole="button" accessibilityLabel={words.t("kabinet.tabel.previous")} disabled={!older} onPress={() => older && onPick(older)} style={[timeStyles.action, !older && timeStyles.disabled]}>
+      <Icon name="chevron-back" size={20} color={timeColor.accent} /></Pressable>
+    <Text testID={`${id}-month`} style={[styles.name, styles.monthTitle]}>{title}</Text>
+    <Pressable testID={`${id}-newer`} accessibilityRole="button" accessibilityLabel={words.t("kabinet.tabel.next")} disabled={!newer} onPress={() => newer && onPick(newer)} style={[timeStyles.action, !newer && timeStyles.disabled]}>
+      <Icon name="chevron-forward" size={20} color={timeColor.accent} /></Pressable>
+  </View>
 }
 
 // ── İmzalanacaq sənədlər / Sənədlərim ───────────────────────────────────────────────────────────────────────
@@ -185,19 +215,11 @@ function TabelBody({ words }: { words: Words }) {
   useEffect(() => { void state.load() }, [month, state.load])
   const { t, day, language } = words
   return <Waiting state={state} words={words}>{data => {
-    const at = data.months.indexOf(data.month)
-    const older = at >= 0 && at < data.months.length - 1 ? data.months[at + 1] : null, newer = at > 0 ? data.months[at - 1] : null
     const title = formatLocalizedDate(`${data.month}-15T12:00:00.000Z`, language, { month: "long", year: "numeric", timeZone: "UTC" })
     const shown = data.days.filter(row => row.date <= data.today).reverse()
     return <View testID="kabinet-tabel" style={styles.gap}>
       <Text style={timeStyles.caption}>{t("kabinet.tabel.about")}</Text>
-      <View style={styles.monthRow}>
-        <Pressable testID="kabinet-tabel-older" accessibilityRole="button" accessibilityLabel={t("kabinet.tabel.previous")} disabled={!older} onPress={() => older && setMonth(older)} style={[timeStyles.action, !older && timeStyles.disabled]}>
-          <Icon name="chevron-back" size={20} color={timeColor.accent} /></Pressable>
-        <Text testID="kabinet-tabel-month" style={[styles.name, styles.monthTitle]}>{title}</Text>
-        <Pressable testID="kabinet-tabel-newer" accessibilityRole="button" accessibilityLabel={t("kabinet.tabel.next")} disabled={!newer} onPress={() => newer && setMonth(newer)} style={[timeStyles.action, !newer && timeStyles.disabled]}>
-          <Icon name="chevron-forward" size={20} color={timeColor.accent} /></Pressable>
-      </View>
+      <MonthSwitch words={words} id="kabinet-tabel" title={title} months={data.months} month={data.month} onPick={setMonth} />
       {data.closed && <Text style={styles.strong}>{t("kabinet.tabel.closed")}</Text>}
       <View style={styles.card}>
         <Fact label={t("kabinet.tabel.worked")} value={t("kabinet.tabel.workedValue", { days: data.totals.workedDays, hours: duration(words, data.totals.workedSeconds) })} />
@@ -221,6 +243,117 @@ function TabelBody({ words }: { words: Words }) {
       <Text style={timeStyles.caption}>{t("kabinet.tabel.howCounted")}</Text>
     </View>
   }}</Waiting>
+}
+
+// ── Maaşım ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** The parts of a payslip in the order they are counted; the sign is what the part does to the sum in hand. */
+const PAY_PARTS: ReadonlyArray<{ title: "paid" | "withheld" | "given" | "adjust"; sections: readonly PayslipSection[]; sign: string }> = [
+  { title: "paid", sections: ["paid"], sign: "" }, { title: "withheld", sections: ["withheld", "held"], sign: "−" }, { title: "given", sections: ["given"], sign: "−" }, { title: "adjust", sections: ["adjust"], sign: "+" },
+]
+function PayBody({ words }: { words: Words }) {
+  const state = useSection(readKabinetPay), file = useFileAction(words)
+  useAutoRefresh(() => { void state.load(state.data !== null) })
+  const [month, setMonth] = useState<string | null>(null)
+  const { t, day, language } = words
+  const said = payslipWords((key, values) => String(t(key, values)), language)
+  return <Waiting state={state} words={words}>{slips => {
+    const slip = slips.find(one => one.month === month) ?? slips[0]
+    if (!slip) return <TimeEmpty title={t("kabinet.pay.none")} icon="wallet-outline" />
+    const title = monthTitle(slip.month, language)
+    return <View testID="kabinet-pay" style={styles.gap}>
+      <Text style={timeStyles.caption}>{t("kabinet.pay.about")}</Text>
+      {slips.length > 1 && <MonthSwitch words={words} id="kabinet-pay" title={title} months={slips.map(one => one.month)} month={slip.month} onPick={setMonth} />}
+      <View style={[styles.card, styles.payCard]}>
+        <Text style={timeStyles.caption}>{t("kabinet.pay.gets", { month: title, date: day(slip.paidOn) })}</Text>
+        <Text testID="kabinet-pay-sum" adjustsFontSizeToFit numberOfLines={1} style={styles.paySum}>{moneyText(slip.pay, slip.currency, language)}</Text>
+      </View>
+      {PAY_PARTS.map(part => {
+        const lines = slip.lines.filter(line => part.sections.includes(line.section))
+        return lines.length ? <View key={part.title} testID={`kabinet-pay-part-${part.title}`} style={styles.card}>
+          <Text accessibilityRole="header" style={styles.section}>{t(`kabinet.payslip.${part.title}`)}</Text>
+          {lines.map((line, index) => {
+            const how = said.how(line, slip.currency)
+            return <View key={line.key} testID={`kabinet-pay-line-${line.key}`} style={[styles.payLine, index > 0 && styles.payLineNext]}>
+              <View style={styles.copy}><Text style={styles.strong}>{said.name(line)}</Text>{how ? <Text style={timeStyles.caption}>{how}</Text> : null}</View>
+              <Text style={styles.strong}>{`${line.cents < 0 ? "−" : part.sign}${sumText(line.cents, language)}`}</Text>
+            </View>
+          })}
+        </View> : null
+      })}
+      {file.problem && <Text testID="kabinet-pay-problem" accessibilityRole="alert" style={styles.error}>{file.problem}</Text>}
+      <Pressable testID="kabinet-pay-file" accessibilityRole="button" disabled={!!file.busy} onPress={() => void file.run(slip.month, { kind: "pay", month: slip.month, name: `${t("kabinet.tiles.pay")} ${slip.month}` })} style={[timeStyles.action, timeStyles.primary]}>
+        <Text style={[timeStyles.actionText, timeStyles.primaryText]}>{t(file.busy ? "kabinet.docs.downloading" : "kabinet.app.openPdf")}</Text></Pressable>
+      <Text style={timeStyles.caption}>{t("kabinet.app.pdfNote")}</Text>
+      <Text style={timeStyles.caption}>{t("kabinet.pay.question")}</Text>
+    </View>
+  }}</Waiting>
+}
+
+// ── Arayışlar ───────────────────────────────────────────────────────────────────────────────────────────────
+
+const CERTIFICATE_ICON: Record<CertificateKind, string> = { work: "briefcase-outline", pay: "wallet-outline" }
+/** The person taps the certificate they need, says where it is for, and HR makes it; the ready one opens as a PDF. */
+function CertificatesBody({ words }: { words: Words }) {
+  const state = useSection(readKabinetCertificates), file = useFileAction(words)
+  useAutoRefresh(() => { void state.load(state.data !== null) })
+  const [kind, setKind] = useState<CertificateKind | null>(null), [addressee, setAddressee] = useState(""), [note, setNote] = useState("")
+  const [saving, setSaving] = useState(false), [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
+  const { t, day } = words
+  const act = async (run: () => Promise<unknown>, done: string) => {
+    if (saving) return
+    setSaving(true); setNotice(null)
+    try {
+      await run()
+      setKind(null); setAddressee(""); setNote(""); setNotice({ ok: true, text: done })
+      await state.load(true)
+    } catch (failure) {
+      setNotice({ ok: false, text: refusalText(words, failure) })
+      // HR answered meanwhile, or the same one already waits: the list says it.
+      if ((failure as { code?: string })?.code?.startsWith("MTM_ATTENDANCE_CERTIFICATE_")) await state.load(true)
+    } finally { setSaving(false) }
+  }
+  const line = (one: KabinetCertificate) => one.state === "ready" ? t(one.delivery === "paper" ? "kabinet.certificates.readyPaper" : "kabinet.certificates.readyOn", { number: one.number ?? "", date: one.issuedOn ? day(one.issuedOn) : "" })
+    : one.state === "declined" ? t("kabinet.certificates.declinedWhy", { reason: one.declineReason ?? "" }) : t("kabinet.certificates.askedOn", { date: day(one.askedAt.slice(0, 10)) })
+  return <Waiting state={state} words={words}>{certificates => <View testID="kabinet-certificates" style={styles.gap}>
+    <Text style={timeStyles.caption}>{t("kabinet.certificates.about")}</Text>
+    <Text accessibilityRole="header" style={styles.section}>{t("kabinet.certificates.new")}</Text>
+    {CERTIFICATE_KINDS.map(one => <View key={one} style={[styles.card, styles.choice, kind === one && styles.chosen]}>
+      <Pressable testID={`kabinet-certificate-kind-${one}`} accessibilityRole="button" accessibilityState={{ expanded: kind === one }} disabled={saving}
+        onPress={() => { setKind(kind === one ? null : one); setNotice(null) }} style={styles.choiceRow}>
+        <View style={styles.choiceIcon}><Icon name={CERTIFICATE_ICON[one]} size={24} color={timeColor.accent} /></View>
+        <View style={styles.copy}><Text style={styles.name}>{t(`kabinet.certificates.kinds.${one}`)}</Text><Text style={timeStyles.caption}>{t(`kabinet.certificates.hints.${one}`)}</Text></View>
+        <Icon name={kind === one ? "chevron-up" : "chevron-down"} size={18} color={timeColor.muted} />
+      </Pressable>
+      {kind === one && <View testID="kabinet-certificate-form" style={styles.gap}>
+        <Text style={styles.strong}>{t("kabinet.certificates.where")}</Text>
+        <TextInput testID="kabinet-certificate-where" accessibilityLabel={t("kabinet.certificates.where")} placeholder={t("kabinet.certificates.whereExample")} placeholderTextColor={timeColor.muted}
+          value={addressee} onChangeText={setAddressee} editable={!saving} maxLength={CERTIFICATE_ADDRESSEE_MAX} style={styles.input} />
+        <Text style={styles.strong}>{t("kabinet.certificates.note")}</Text>
+        <TextInput testID="kabinet-certificate-note" accessibilityLabel={t("kabinet.certificates.note")} value={note} onChangeText={setNote} editable={!saving} multiline maxLength={CERTIFICATE_NOTE_MAX} style={[styles.input, styles.multiline]} />
+        <Pressable testID="kabinet-certificate-ask" accessibilityRole="button" disabled={saving}
+          onPress={() => void act(() => askKabinetCertificate(officeAttendanceScope(), { kind: one, addressee, note }), String(t("kabinet.certificates.sent")))} style={[timeStyles.action, timeStyles.primary]}>
+          <Text style={[timeStyles.actionText, timeStyles.primaryText]}>{t(saving ? "kabinet.ask.sending" : "kabinet.certificates.ask")}</Text></Pressable>
+      </View>}
+    </View>)}
+    {notice && <Text testID="kabinet-certificates-notice" accessibilityRole={notice.ok ? undefined : "alert"} style={notice.ok ? styles.ok : styles.error}>{notice.text}</Text>}
+    <Text accessibilityRole="header" style={styles.section}>{t("kabinet.certificates.mine")}</Text>
+    {file.problem && <Text testID="kabinet-certificates-problem" accessibilityRole="alert" style={styles.error}>{file.problem}</Text>}
+    {certificates.length === 0 ? <Text style={timeStyles.caption}>{t("kabinet.certificates.none")}</Text> : certificates.map(one => <View key={one.id} testID={`kabinet-certificate-${one.id}`} style={styles.row}>
+      <View style={styles.copy}>
+        <Text style={styles.name}>{[t(`kabinet.certificates.kinds.${one.kind}`), one.addressee].filter(Boolean).join(" · ")}</Text>
+        <Text style={timeStyles.caption}>{line(one)}</Text>
+        {(one.state === "asked" || one.state === "withdrawn") && <Text style={one.state === "asked" ? styles.warn : timeStyles.caption}>{t(`kabinet.certificates.state.${one.state}`)}</Text>}
+      </View>
+      {one.state === "ready" && one.delivery === "file" && <Pressable testID={`kabinet-certificate-file-${one.id}`} accessibilityRole="button" disabled={!!file.busy}
+        onPress={() => void file.run(one.id, { kind: "certificate", id: one.id, name: [t(`kabinet.certificates.kinds.${one.kind}`), one.number].filter(Boolean).join(" ") })} style={timeStyles.action}>
+        <Text style={timeStyles.actionText}>{t(file.busy === one.id ? "kabinet.docs.downloading" : "kabinet.app.openPdf")}</Text></Pressable>}
+      {one.state === "asked" && <Pressable testID={`kabinet-certificate-withdraw-${one.id}`} accessibilityRole="button" disabled={saving}
+        onPress={() => void act(() => withdrawKabinetCertificate(officeAttendanceScope(), one.id), String(t("kabinet.certificates.withdrawn")))} style={timeStyles.action}>
+        <Text style={timeStyles.actionText}>{t("kabinet.ask.withdraw")}</Text></Pressable>}
+    </View>)}
+    {certificates.some(one => one.state === "ready" && one.delivery === "file") && <Text style={timeStyles.caption}>{t("kabinet.app.pdfNote")}</Text>}
+  </View>}</Waiting>
 }
 
 // ── Məzuniyyət and the team's calendar ──────────────────────────────────────────────────────────────────────
@@ -444,7 +577,7 @@ export default function KabinetSectionScreen({ route }: { route: { params?: { se
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[timeStyles.content, styles.bottom]}>
       {section === "sign" || section === "docs" ? <DocumentsBody words={words} mine={section === "docs"} />
         : section === "me" ? <MeBody words={words} />
-          : section === "tabel" ? <TabelBody words={words} />
+          : section === "tabel" ? <TabelBody words={words} /> : section === "pay" ? <PayBody words={words} /> : section === "certificates" ? <CertificatesBody words={words} />
             : section === "leave" ? <LeaveBody words={words} />
               : section === "colleagues" ? <ColleaguesBody words={words} />
                 : section === "approvals" ? <ApprovalsBody words={words} />
@@ -480,5 +613,13 @@ const styles = themed(() => StyleSheet.create({
   dangerText: { color: timeColor.danger },
   monthRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   monthTitle: { flex: 1, textAlign: "center" },
+  payCard: { backgroundColor: timeColor.soft, borderColor: timeColor.soft, gap: 4 },
+  paySum: { color: timeColor.ink, fontSize: 32, lineHeight: 40, fontWeight: "700" },
+  payLine: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  payLineNext: { paddingTop: 10, borderTopWidth: 1, borderColor: timeColor.line },
+  choice: { padding: 12 },
+  chosen: { borderColor: timeColor.accent },
+  choiceRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
+  choiceIcon: { width: 44, height: 44, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: timeColor.soft },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
 }))

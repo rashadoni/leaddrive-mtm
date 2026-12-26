@@ -29,6 +29,10 @@ export type KabinetPanel = {
   requests: { pending: number }
   file: { percent: number; missing: number } | null
   month: { workedDays: number; lateCount: number } | null
+  /** «Maaşım»: the newest month (`2027-01`) whose payslip is ready; the sum stays behind the tile. */
+  pay: string | null
+  /** «Arayışlar»: asked and not answered yet, and ready within a month. */
+  certificates: { waiting: number; ready: number }
   colleagues: number
   lead: { pending: number | null; arrived: number | null; expected: number | null } | null
   /** «Elanlar və ad günləri»: the first announcements for the person and the coming birthdays; null when it did not read. */
@@ -115,21 +119,22 @@ export type KabinetMyData = {
   missing: string[]
 }
 
-const invalid = (what: string) => new Error(`KABINET_${what}_INVALID`)
-const record = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value)
-const text = (value: unknown) => typeof value === "string" && value.trim() ? value : null
-const count = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : 0
+export const invalid = (what: string) => new Error(`KABINET_${what}_INVALID`)
+export const record = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value)
+export const text = (value: unknown) => typeof value === "string" && value.trim() ? value : null
+export const count = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : 0
 const maybeCount = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : null
 const DAY = /^\d{4}-\d{2}-\d{2}$/
-const day = (value: unknown) => typeof value === "string" && DAY.test(value) ? value : null
+export const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
+export const day = (value: unknown) => typeof value === "string" && DAY.test(value) ? value : null
 const names = (value: unknown): Names | null => record(value) && typeof value.az === "string" && typeof value.ru === "string" && typeof value.en === "string"
   ? { az: value.az, ru: value.ru, en: value.en } : null
 /** What a section answers inside `{ success, data }`. */
-function dataOf(response: unknown, what: string): Record<string, unknown> {
+export function dataOf(response: unknown, what: string): Record<string, unknown> {
   if (!record(response) || response.success !== true || !record(response.data)) throw invalid(what)
   return response.data
 }
-async function read(scope: string, what: string, call: (guard: () => void) => Promise<unknown>) {
+export async function read(scope: string, what: string, call: (guard: () => void) => Promise<unknown>) {
   const guard = () => guardOfficeAttendance(scope)
   guard(); const response = await call(guard); guard()
   return dataOf(response, what)
@@ -169,6 +174,7 @@ function panelOf(data: Record<string, unknown>): KabinetPanel {
     ? { id: documents.first.id, title: documents.first.title } : null
   const file = record(data.file) ? { percent: count(data.file.percent), missing: count(data.file.missing) } : null
   const month = record(data.month) ? { workedDays: count(data.month.workedDays), lateCount: count(data.month.lateCount) } : null
+  const certificates = record(data.certificates) ? { waiting: count(data.certificates.waiting), ready: count(data.certificates.ready) } : { waiting: 0, ready: 0 }
   const lead = record(data.lead) ? { pending: maybeCount(data.lead.pending), arrived: maybeCount(data.lead.arrived), expected: maybeCount(data.lead.expected) } : null
   return {
     person: { name: person.name, position: text(person.position), department: text(person.department), team: text(person.team), phone: text(person.phone), role: String(person.role ?? "") },
@@ -178,7 +184,7 @@ function panelOf(data: Record<string, unknown>): KabinetPanel {
     leave: leaveOf(data.leave),
     documents: { turn: count(documents.turn), signed: count(documents.signed), first },
     requests: { pending: record(data.requests) ? count(data.requests.pending) : 0 },
-    file, month, colleagues: count(data.colleagues), lead, news: newsOf(data.news),
+    file, month, pay: typeof data.pay === "string" && MONTH.test(data.pay) ? data.pay : null, certificates, colleagues: count(data.colleagues), lead, news: newsOf(data.news),
   }
 }
 
@@ -237,7 +243,6 @@ export async function readKabinetMyData(scope: string): Promise<KabinetMyData> {
   }
 }
 
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
 export async function readKabinetMonth(scope: string, month: string | null): Promise<KabinetMonth> {
   if (month !== null && !MONTH.test(month)) throw invalid("MONTH")
   const data = await read(scope, "MONTH", guard => api.getKabinetMonth(month, guard))
@@ -334,7 +339,7 @@ export async function setKabinetBirthdayHidden(scope: string, hidden: boolean): 
 // ── The wall ────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Where a tile leads: a tab of Time, or one of the kabinet's sections. */
-export type KabinetSection = "sign" | "docs" | "me" | "tabel" | "leave" | "colleagues" | "approvals" | "team" | "news"
+export type KabinetSection = "sign" | "docs" | "certificates" | "me" | "tabel" | "pay" | "leave" | "colleagues" | "approvals" | "team" | "news"
 export type KabinetTarget = { tab: "OwnWorkday" | "OwnRequests" } | { section: KabinetSection }
 export type KabinetWords = { key: string; values?: Record<string, string | number> }
 export type KabinetTile = { id: string; icon: string; title: KabinetWords; desc: KabinetWords; hot?: boolean; action?: KabinetWords; go: KabinetTarget }
@@ -382,12 +387,18 @@ export function kabinetWall(panel: KabinetPanel, options: { requestsAllowed: boo
       go: { tab: "OwnRequests" as const } }] : []),
     { id: "tabel", icon: "calendar-outline", title: { key: "kabinet.tiles.tabel" },
       desc: panel.month ? { key: "kabinet.tiles.tabelDays", values: { count: panel.month.workedDays } } : { key: "kabinet.tiles.tabelDesc" }, go: { section: "tabel" } },
+    { id: "pay", icon: "wallet-outline", title: { key: "kabinet.tiles.pay" },
+      desc: panel.pay ? { key: "kabinet.tiles.payReady", values: { month: panel.pay } } : { key: "kabinet.tiles.payDesc" }, go: { section: "pay" } },
   ]
   const papers: KabinetTile[] = [
     { id: "sign", icon: "create-outline", title: { key: "kabinet.tiles.sign" },
       desc: panel.documents.turn > 0 ? { key: "kabinet.tiles.documents", values: { count: panel.documents.turn } } : { key: "kabinet.tiles.signDesc" }, hot: panel.documents.turn > 0, go: { section: "sign" } },
     { id: "docs", icon: "folder-open-outline", title: { key: "kabinet.tiles.docs" },
       desc: panel.documents.signed > 0 ? { key: "kabinet.tiles.documents", values: { count: panel.documents.signed } } : { key: "kabinet.tiles.docsDesc" }, go: { section: "docs" } },
+    { id: "certificates", icon: "ribbon-outline", title: { key: "kabinet.tiles.certificates" },
+      desc: panel.certificates.waiting > 0 ? { key: "kabinet.tiles.pending", values: { count: panel.certificates.waiting } }
+        : panel.certificates.ready > 0 ? { key: "kabinet.tiles.certificatesReady", values: { count: panel.certificates.ready } } : { key: "kabinet.tiles.certificatesDesc" },
+      go: { section: "certificates" } },
     { id: "me", icon: "person-circle-outline", title: { key: "kabinet.tiles.me" },
       desc: panel.file && panel.file.missing > 0 ? { key: "kabinet.tiles.fileMissing", values: { count: panel.file.missing } } : panel.file ? { key: "kabinet.tiles.fileFull" } : { key: "kabinet.tiles.meDesc" },
       go: { section: "me" } },

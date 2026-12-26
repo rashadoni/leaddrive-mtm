@@ -18,7 +18,7 @@ const panel = (patch: Partial<KabinetPanel> = {}): KabinetPanel => ({
   today: { date: "2027-01-11", status: "STARTED", startedAt: "2027-01-11T05:02:00.000Z", completedAt: null, workedSeconds: 7200 },
   leave: { state: "READY", remainingDays: 14, entitledDays: 21, usedDays: 7, plannedDays: 0, workYear: { from: "2026-03-03", to: "2027-03-02" }, eligibleFrom: null },
   documents: { turn: 1, signed: 3, first: { id: "cdocfixture000000000000001", title: "Məzuniyyət əmri № 47-M" } },
-  requests: { pending: 1 }, file: { percent: 80, missing: 2 }, month: { workedDays: 7, lateCount: 1 }, colleagues: 12, lead: null, news: null,
+  requests: { pending: 1 }, file: { percent: 80, missing: 2 }, month: { workedDays: 7, lateCount: 1 }, pay: null, certificates: { waiting: 0, ready: 0 }, colleagues: 12, lead: null, news: null,
   ...patch,
 })
 const holiday = { id: "a1", title: "Yeni il tətili", body: "Ofis bağlıdır.", pinned: true, department: null, showUntil: null, publishedAt: "2026-12-20T09:00:00.000Z", author: "Kadrlar" }
@@ -32,23 +32,32 @@ const tileIds = (blocks: ReturnType<typeof kabinetWall>) => blocks.map(block => 
 
 it("draws the kabinet's blocks for an employee, with the day and the document waiting first", () => {
   const blocks = kabinetWall(panel(), { requestsAllowed: true })
-  expect(tileIds(blocks)).toEqual(["today: day,toSign", "work: leave,ask,tabel", "papers: sign,docs,me,colleagues"])
+  expect(tileIds(blocks)).toEqual(["today: day,toSign", "work: leave,ask,tabel,pay", "papers: sign,docs,certificates,me,colleagues"])
   const [day, toSign] = blocks[0]!.tiles
   // The day is on the company's clock: 05:02 UTC is 09:02 in Baku.
   expect(day).toMatchObject({ title: { key: "kabinet.today.atWork", values: { time: "09:02" } }, go: { tab: "OwnWorkday" } })
   expect(toSign).toMatchObject({ hot: true, desc: { values: { text: "Məzuniyyət əmri № 47-M" } }, action: { key: "kabinet.today.signNow" }, go: { section: "sign" } })
   expect(blocks[1]!.tiles[0]).toMatchObject({ desc: { key: "kabinet.today.leaveLeft", values: { days: 14 } }, go: { section: "leave" } })
   expect(blocks[1]!.tiles[1]).toMatchObject({ desc: { key: "kabinet.tiles.pending", values: { count: 1 } }, go: { tab: "OwnRequests" } })
-  expect(blocks[2]!.tiles[2]).toMatchObject({ desc: { key: "kabinet.tiles.fileMissing", values: { count: 2 } } })
+  expect(blocks[2]!.tiles[3]).toMatchObject({ desc: { key: "kabinet.tiles.fileMissing", values: { count: 2 } } })
 })
 
 it("leaves requests out when the company closed them, and the manager's block only to a manager", () => {
-  expect(tileIds(kabinetWall(panel(), { requestsAllowed: false }))[1]).toBe("work: leave,tabel")
+  expect(tileIds(kabinetWall(panel(), { requestsAllowed: false }))[1]).toBe("work: leave,tabel,pay")
   const lead = kabinetWall(panel({ lead: { pending: 2, arrived: 4, expected: 6 } }), { requestsAllowed: true })
   expect(tileIds(lead).at(-1)).toBe("lead: approvals,team")
   expect(lead.at(-1)!.tiles[1]).toMatchObject({ desc: { key: "kabinet.team.arrived", values: { arrived: 4, expected: 6 } }, go: { section: "team" } })
   // A login the CRM lets only read his people: the team, no queue.
   expect(tileIds(kabinetWall(panel({ lead: { pending: null, arrived: 1, expected: 2 } }), { requestsAllowed: true })).at(-1)).toBe("lead: team")
+})
+
+it("says on the tile which payslip is ready — never the sum — and whether a certificate waits or can be taken", () => {
+  const tile = (patch: Partial<KabinetPanel>, id: string) => kabinetWall(panel(patch), { requestsAllowed: true }).flatMap(block => block.tiles).find(one => one.id === id)
+  expect(tile({}, "pay")).toMatchObject({ desc: { key: "kabinet.tiles.payDesc" }, go: { section: "pay" } })
+  expect(tile({ pay: "2026-12" }, "pay")).toMatchObject({ desc: { key: "kabinet.tiles.payReady", values: { month: "2026-12" } } })
+  expect(tile({}, "certificates")).toMatchObject({ desc: { key: "kabinet.tiles.certificatesDesc" }, go: { section: "certificates" } })
+  expect(tile({ certificates: { waiting: 1, ready: 2 } }, "certificates")).toMatchObject({ desc: { key: "kabinet.tiles.pending", values: { count: 1 } } })
+  expect(tile({ certificates: { waiting: 0, ready: 2 } }, "certificates")).toMatchObject({ desc: { key: "kabinet.tiles.certificatesReady", values: { count: 2 } } })
 })
 
 it("says each state of the day, and nothing to sign is not a hot tile", () => {
@@ -65,9 +74,10 @@ it("names every key the wall says in all three languages", () => {
   const keys = new Set<string>()
   const lead = panel({ lead: { pending: 0, arrived: 0, expected: 0 }, leave: null, file: null, month: null })
   const withNews = panel({ news: { announcements: [holiday, { ...holiday, id: "a2", pinned: false }], total: 2, birthdaysShown: true, birthdays: birthdays() } })
+  const papers = panel({ pay: "2026-12", certificates: { waiting: 1, ready: 0 } }), taken = panel({ certificates: { waiting: 0, ready: 1 } })
   const newsOff = panel({ news: { announcements: [holiday], total: 1, birthdaysShown: false, birthdays: [] } })
   for (const status of ["NONE", "STARTED", "PAUSED", "COMPLETED"] as const)
-    for (const each of [panel({ today: { ...panel().today, status } }), lead, withNews, newsOff])
+    for (const each of [panel({ today: { ...panel().today, status } }), lead, withNews, newsOff, papers, taken])
       for (const block of kabinetWall(each, { requestsAllowed: true })) {
         keys.add(block.title.key)
         for (const tile of block.tiles) for (const words of [tile.title, tile.desc, tile.action]) if (words) keys.add(words.key)
@@ -90,6 +100,12 @@ it("reads the panel and keeps only what it draws", async () => {
   expect(read.company).toEqual({ name: "Nümunə MMC" })
   ;(api.getKabinetPanel as jest.Mock).mockResolvedValue({ success: true, data: { person: {} } })
   await expect(readKabinetPanel("org:me")).rejects.toThrow("KABINET_PANEL_INVALID")
+  // A server without payroll yet, or an answer that is not a month: the wall still opens.
+  const { pay: _pay, certificates: _certificates, ...older } = panel()
+  ;(api.getKabinetPanel as jest.Mock).mockResolvedValue({ success: true, data: older })
+  await expect(readKabinetPanel("org:me")).resolves.toMatchObject({ pay: null, certificates: { waiting: 0, ready: 0 } })
+  ;(api.getKabinetPanel as jest.Mock).mockResolvedValue({ success: true, data: { ...panel(), pay: "2026-13" } })
+  await expect(readKabinetPanel("org:me")).resolves.toMatchObject({ pay: null })
 })
 
 it("opens only an address of the server, never another scheme", async () => {
@@ -130,7 +146,7 @@ it("dials the first number of a work phone as HR wrote it", () => {
 })
 
 it("draws «Elanlar və ad günləri» last, only when there is something to say, three birthdays at most", () => {
-  expect(tileIds(kabinetWall(panel({ news: { announcements: [], total: 0, birthdaysShown: true, birthdays: [] } }), { requestsAllowed: true })).at(-1)).toBe("papers: sign,docs,me,colleagues")
+  expect(tileIds(kabinetWall(panel({ news: { announcements: [], total: 0, birthdaysShown: true, birthdays: [] } }), { requestsAllowed: true })).at(-1)).toBe("papers: sign,docs,certificates,me,colleagues")
   const blocks = kabinetWall(panel({ news: { announcements: [holiday], total: 3, birthdaysShown: true, birthdays: birthdays() } }), { requestsAllowed: true })
   expect(tileIds(blocks).at(-1)).toBe("news: news-a1,birthday-p1,birthday-p2,birthday-p3")
   const news = blocks.at(-1)!

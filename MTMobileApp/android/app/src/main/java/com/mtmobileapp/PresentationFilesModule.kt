@@ -51,6 +51,15 @@ class PresentationFilesModule(
     return file
   }
 
+  /**
+   * The person's own payslip or certificate («Kabinetim» of LeadDrive Time,
+   * 2026-12-26): the phone's own app shows it, and saves or sends it where its
+   * owner needs it. Only from the folder kabinet-files.ts keeps — a doctor's
+   * presentation never leaves the app this way, its pages are counted here.
+   */
+  private fun isKabinetPaper(file: File, mimeType: String): Boolean =
+    mimeType == "application/pdf" && file.parentFile == File(presentationCache(), "kabinet")
+
   @ReactMethod
   fun renderPdfPage(filePath: String, pageIndex: Int, requestedWidth: Int, promise: Promise) {
     executor.execute {
@@ -153,8 +162,10 @@ class PresentationFilesModule(
     UiThreadUtil.runOnUiThread {
       try {
         val normalizedMimeType = mimeType.lowercase()
-        require(normalizedMimeType in allowedExternalMimeTypes) { "Presentation format is not supported" }
         val input = checkedPresentationFile(filePath)
+        require(normalizedMimeType in allowedExternalMimeTypes || isKabinetPaper(input, normalizedMimeType)) {
+          "Presentation format is not supported"
+        }
         val uri = FileProvider.getUriForFile(
           reactContext,
           "${reactContext.packageName}.presentation-files",
