@@ -49,14 +49,16 @@
 | Personal info → Phone number | вход по номеру, код в WhatsApp | Account management | Required |
 | Health and fitness → Health info | заявка «болезнь»: причина и фото справки | App functionality | Optional |
 | Photos and videos → Photos | фото документа к заявке | App functionality | Optional |
-| App activity → Other user-generated content | причины заявок, объяснения | App functionality | Optional |
+| App activity → Other user-generated content | причины заявок, объяснения, просьба о справке | App functionality | Optional |
 | App activity → Other actions | отметки начала, конца, перерыва | App functionality | Required |
 | Device or other IDs | `rf-…` из `field-device-id.ts`, FCM-токен, идентификаторы ML Kit | App functionality; Analytics; Fraud prevention, security, and compliance | Required |
 | App info and performance → Diagnostics | встроенный Google ML Kit сканера QR (модели в `assets/mlkit_barcode_models` .aab 1065) шлёт Google модель устройства, версии, скорость; без изображения | Analytics | Required |
 
 Не собирается: контакты, SMS, звонки, календарь, микрофон, файлы, история
-браузера, финансы, рекламный ID. Sentry в точке входа Time не
-инициализируется (`src/attendance/AttendanceApp.tsx`), DSN в манифесте .aab
+браузера, финансы, рекламный ID. «Maaşım» (с декабря 2026) только показывает
+сотруднику его расчётный лист с сервера компании и открывает PDF программой
+телефона: с устройства ничего о деньгах не уходит, поэтому «Financial info» — No.
+Sentry в точке входа Time не инициализируется (`src/attendance/AttendanceApp.tsx`), DSN в манифесте .aab
 1065 нет; аналитика Firebase выключена, `AD_ID` в манифесте нет.
 
 ## 4. Остальные анкеты
@@ -95,3 +97,11 @@
   (`docs/evidence/`, вымышленный сотрудник), без строки состояния и системных
   кнопок: 1080×2078 (Play не берёт сторону длиннее двух других).
 - Тексты витрины az/ru/en — `listing.json`.
+
+## 7. Что нового в выпуске «Maaşım» и «Arayışlar» (декабрь 2026)
+
+Для поля «Release notes», до 500 знаков на язык:
+
+- **az:** Kabinetdə yeni bölmələr. «Maaşım»: təsdiqlənmiş ayların hesablama vərəqəsi, hər sətrin necə hesablandığı və PDF. «Arayışlar»: iş yerindən və ya maaş barədə arayış istəyin, hazır olanda bildiriş gələcək.
+- **ru:** Новое в кабинете. «Моя зарплата»: расчётные листы за утверждённые месяцы, как получилась каждая строка, и PDF. «Справки»: попросите справку с места работы или о зарплате, когда будет готова, придёт уведомление.
+- **en:** New in your kabinet. My pay: payslips of the approved months, how each line came out, and the PDF. Certificates: ask for a certificate of employment or of your salary and get a notification when it is ready.
