@@ -41,7 +41,9 @@ jobs:
         run: python3 -m unittest discover -s scripts/ci -p test_play_release.py
       - name: What Google Play holds
         if: inputs.action == 'status'
-        run: python3 scripts/ci/play_release.py status | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/play_release.py status | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Take the bundle of the build of main
         if: inputs.action == 'send'
         id: build
