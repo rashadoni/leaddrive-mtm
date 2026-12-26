@@ -1,0 +1,90 @@
+name: Publish a LeadDrive Time release
+
+# The signed APK of a finished «Build standalone attendance APK and Play bundle» run becomes a public release
+# `time-v<version>-<code>`: the file /time and the app's own update offer once the CRM's pointer names it
+# (leaddrive-v2 docs/time-app-release.md). By hand only, after the owner's word. Nothing is built here — the file is the
+# one that run verified, and it is verified again; an existing release is never replaced.
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Run id of the build of main to publish.
+        type: string
+        required: true
+      notes:
+        description: What is new, in a sentence or two (public).
+        type: string
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: publish-time-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD_RUN: ${{ inputs.build_run }}
+      NOTES: ${{ inputs.notes }}
+    steps:
+      - name: Take the build of main
+        id: build
+        run: |
+          set -euo pipefail
+          [[ "$BUILD_RUN" =~ ^[0-9]+$ ]] || { echo '::error::build_run is a number'; exit 1; }
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" > run.json
+          jq -e '.path == ".github/workflows/build-attendance.yml" and .head_branch == "main" and .conclusion == "success" and .head_repository.full_name == env.GH_REPO' run.json > /dev/null \
+            || { echo '::error::Only a finished build of main can be published'; exit 1; }
+          sha=$(jq -r .head_sha run.json)
+          gh run download "$BUILD_RUN" --name "leaddrive-time-$sha" --dir build
+          (cd build && sha256sum -c leaddrive-time-1.0.0.apk.sha256)
+          jq -e --arg sha "$sha" '.sourceSha == $sha and .package == "com.leaddrive.attendance"' build/build.json > /dev/null
+          version=$(jq -r .version build/build.json); code=$(jq -r .versionCode build/build.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$code" =~ ^[0-9]+$ ]]
+          { echo "sha=$sha"; echo "version=$version"; echo "code=$code"; echo "tag=time-v$version-$code"; } >> "$GITHUB_OUTPUT"
+      - name: Check the package, the version and the signing certificate again
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+          CODE: ${{ steps.build.outputs.code }}
+        run: |
+          set -euo pipefail
+          APK=build/leaddrive-time-1.0.0.apk
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          AAPT=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)
+          "$APKSIGNER" verify "$APK"
+          CERT=$("$APKSIGNER" verify --print-certs "$APK" | sed -nE 's/^(Signer #[0-9]+ certificate|V[0-9.]+ Signer: certificate) SHA-256 digest: //p' | head -n 1)
+          test "$CERT" = d6e9a6a76bb7c12e0ed81e2094f56e356e6f0d12b07ba35a2ed6598a88cecf2b
+          "$AAPT" dump badging "$APK" > badging.txt
+          grep -q "package: name='com.leaddrive.attendance' versionCode='$CODE' versionName='$VERSION'" badging.txt
+      - name: Publish
+        env:
+          SHA: ${{ steps.build.outputs.sha }}
+          VERSION: ${{ steps.build.outputs.version }}
+          CODE: ${{ steps.build.outputs.code }}
+          TAG: ${{ steps.build.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" > /dev/null 2>&1; then echo "::error::$TAG is published already"; exit 1; fi
+          name="leaddrive-time-$VERSION-$CODE.apk"
+          mkdir release && cp build/leaddrive-time-1.0.0.apk "release/$name" && cp build/build.json release/build-verification.json
+          (cd release && sha256sum "$name" > "$name.sha256")
+          printf '%s\n\nBuild run %s, main %s, the same signing key.\n' "$NOTES" "$BUILD_RUN" "${SHA:0:9}" > notes.md
+          gh release create "$TAG" --target "$SHA" --title "LeadDrive Time $VERSION ($CODE)" --notes-file notes.md release/*
+          # What a phone will download is what was checked.
+          curl -fsSL --retry 3 -o again.apk "https://github.com/$GH_REPO/releases/download/$TAG/$name"
+          expected=$(cut -d' ' -f1 "release/$name.sha256"); actual=$(sha256sum again.apk | cut -d' ' -f1)
+          test "$expected" = "$actual"
+          {
+            echo "### $TAG"
+            echo "- sha256 \`$actual\`"
+            echo "- bytes $(stat -c %s again.apk)"
+            echo "- source \`$SHA\`"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          gh release view "$TAG" --json publishedAt,url --jq '"published \(.publishedAt) \(.url)"'
