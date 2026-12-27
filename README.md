@@ -1,5 +1,7 @@
 # LeadDrive MTM — monorepo
 
+Copyright © 2024–2026 "FANUM" MMC. **All rights reserved.** The code is visible here, not licensed: copying it or using it in another product needs written permission — see [LICENSE.md](LICENSE.md).
+
 Mobile companion + supporting tooling for the LeadDrive CRM **Route & Field** module (internal codename: **MTM** = Mobile Trade Management).
 
 Backed up offsite as a private GitHub repository: <https://github.com/rashadrahimov/leaddrive-mtm>.
