@@ -160,16 +160,16 @@ def skip_the_guide():
 
 def close_old_day():
     """A day an earlier walk left open stands over «Today»; it is closed the way the agent would close it."""
-    if not by_id(dump(), "today-stale-close-day"):
+    card = by_id(dump(), "today-stale-close-day")
+    if not card:
         return
-    tap(by_id(dump(), "today-stale-close-day"))
-    for _ in range(20):
+    tap(card)
+    for _ in range(30):
         time.sleep(2)
         seen = dump()
-        answers = [n for n in seen if n.get("resource-id", "").startswith("app-choice-button")]
-        if answers:
-            yes = [n for n in answers if re.search("bağla|bitir|Закр|Заверш|Close|End|Finish", n.get("text", "") + n.get("content-desc", ""))]
-            tap((yes or answers)[0])
+        sure = next((n for n in (named(seen, w) for w in ("İndi bağla", "Закрыть сейчас", "Close now")) if n), None)
+        if sure:
+            tap(sure)
         elif not by_id(seen, "today-stale-close-day"):
             break
     frame("old-day")
