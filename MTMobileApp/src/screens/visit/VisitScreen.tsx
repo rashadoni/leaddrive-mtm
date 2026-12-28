@@ -48,6 +48,7 @@ import PhotoCaptureModal from "../../components/PhotoCaptureModal"
 import SignaturePadModal from "../../components/SignaturePadModal"
 import { useActiveVisitProgress } from "../../hooks/useActiveVisitProgress"
 import { useStorePlanograms } from "../../hooks/useStorePlanograms"
+import { useVisitMerch } from "../../hooks/useVisitMerch"
 import { useVisitOrder } from "../../hooks/useVisitOrder"
 import type { SignatureCapture } from "../../services/visit-signature-path"
 import StatusBarBand from "../../components/StatusBarBand"
@@ -417,6 +418,7 @@ export default function VisitScreen() {
   // here), not a counter that a restart reset to 0 — Galaxy S23, 2026-09-14.
   const { signature, photos } = useActiveVisitProgress(activeVisit)
   const shelves = useStorePlanograms(activeVisit)
+  const merch = useVisitMerch(activeVisit)
   const visitOrder = useVisitOrder(activeVisit)
   const [mutating, setMutating] = useState(false)
   const [notesVisible, setNotesVisible] = useState(false)
@@ -965,8 +967,15 @@ export default function VisitScreen() {
     }
   }
 
+  const openMerch = () => { if (activeVisit) navigation.navigate("VisitMerch", { visitId: activeVisit.id, customerId: activeVisit.customer.id, customerName: activeVisit.customer.name }) }
+
   const handleCheckOut = () => {
     if (!activeVisit || mutating) return
+    if (merch.required.length) {
+      notify({ tone: "warning", title: t("merch.requiredTitle"), message: merch.required.map((part) => t(`merch.${part}`)).join(", ") })
+      openMerch()
+      return
+    }
     if (signature.blocksCheckOut) {
       // Asked first, as on the route tab. A notice raised here went under the
       // pad, which opened in the same tick as a window of its own.
@@ -1121,6 +1130,7 @@ export default function VisitScreen() {
     onSelectCustomer: (customer: Customer) => setSelectedCustomerId((current) => toggledCustomer(current, customer.id)),
     onCheckIn: () => selectedCustomer && handleCheckIn(selectedCustomer),
     onPhoto: () => setCameraVisible(true),
+    merch: activeVisit && merch.total ? { label: `${t("merch.title")} · ${merch.done} / ${merch.total}`, onPress: openMerch } : null,
     planogram: activeVisit && shelves.total ? {
       label: `${t("planogram.title")} · ${t("planogram.doneOf", { done: shelves.done, total: shelves.total })}`,
       onPress: () => navigation.navigate("VisitPlanograms", { visitId: activeVisit.id, customerId: activeVisit.customer.id, customerName: activeVisit.customer.name }),
@@ -1324,6 +1334,7 @@ function VisitActionPanel({
   onSelectCustomer,
   onCheckIn,
   onPhoto,
+  merch,
   planogram,
   order,
   onOpenWorkspace,
@@ -1359,6 +1370,7 @@ function VisitActionPanel({
   onCheckIn: () => void
   onPhoto: () => void
   /** The shelves of this store, when the office has published any for it. */
+  merch: { label: string; onPress: () => void } | null
   planogram: { label: string; onPress: () => void } | null
   order: { label: string; onPress: () => void } | null
   onOpenWorkspace: () => void
@@ -1436,6 +1448,18 @@ function VisitActionPanel({
               <Icon name="easel-outline" size={21} color={fieldTheme.color.primary} />
               <Text style={styles.secondaryButtonText} numberOfLines={1}>{copy.openWorkspace}</Text>
             </Pressable>
+            {merch && !staleSinceLabel && !activeVisit.pendingCheckOut ? (
+              <Pressable
+                testID="visit-merch-button"
+                accessibilityRole="button"
+                accessibilityLabel={merch.label}
+                onPress={merch.onPress}
+                style={({ pressed }) => [styles.secondaryButton, { minHeight: touchTarget }, pressed && styles.pressed]}
+              >
+                <Icon name="storefront-outline" size={21} color={fieldTheme.color.primary} />
+                <Text style={styles.secondaryButtonText} numberOfLines={1}>{merch.label}</Text>
+              </Pressable>
+            ) : null}
             {planogram && !staleSinceLabel && !activeVisit.pendingCheckOut ? (
               <Pressable
                 testID="visit-planogram-button"

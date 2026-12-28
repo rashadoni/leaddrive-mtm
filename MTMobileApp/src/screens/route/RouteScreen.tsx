@@ -76,6 +76,7 @@ import PhotoCaptureModal from "../../components/PhotoCaptureModal"
 import SignaturePadModal from "../../components/SignaturePadModal"
 import { useActiveVisitProgress } from "../../hooks/useActiveVisitProgress"
 import { useStorePlanograms } from "../../hooks/useStorePlanograms"
+import { useVisitMerch } from "../../hooks/useVisitMerch"
 import { useVisitOrder } from "../../hooks/useVisitOrder"
 import type { SignatureCapture } from "../../services/visit-signature-path"
 import StatusBarBand from "../../components/StatusBarBand"
@@ -1136,6 +1137,7 @@ function PointActionPanel({
   onPhoto,
   workspace,
   planogram = null,
+  merch = null,
   order = null,
   onOpenPresentations,
   onOpenTasks,
@@ -1166,6 +1168,7 @@ function PointActionPanel({
   workspace: VisitWorkspace | null
   /** The shelves of this store, when the office has published any for it. */
   planogram?: { label: string; detail: string; done: boolean; onPress: () => void } | null
+  merch?: { label: string; detail: string; done: boolean; onPress: () => void } | null
   order?: { label: string; detail: string; done: boolean; onPress: () => void } | null
   onOpenPresentations: () => void
   onOpenTasks: () => void
@@ -1270,6 +1273,9 @@ function PointActionPanel({
           <>
             {showPresentation ? (
               <VisitActionButton label={copy.presentations} icon="easel-outline" done={presentationDone} onPress={onOpenPresentations} />
+            ) : null}
+            {merch ? (
+              <VisitActionButton label={merch.label} detail={merch.detail} icon="storefront-outline" tone={fieldTheme.color.primary} done={merch.done} onPress={merch.onPress} />
             ) : null}
             {planogram ? (
               <VisitActionButton label={planogram.label} detail={planogram.detail} icon="grid-outline" tone={fieldTheme.color.amber} done={planogram.done} onPress={planogram.onPress} />
@@ -1487,6 +1493,7 @@ export default function RouteScreen() {
   // to 0 — Galaxy S23, 2026-09-14: 3 photos on the server, «Foto: 0» shown.
   const { signature, photos } = useActiveVisitProgress(activeVisit)
   const shelves = useStorePlanograms(activeVisit)
+  const merch = useVisitMerch(activeVisit)
   const visitOrder = useVisitOrder(activeVisit)
   const [routeOrigin, setRouteOrigin] = useState<RouteDataOrigin>("none")
   const [loadIssue, setLoadIssue] = useState<RouteLoadIssue>("none")
@@ -2218,8 +2225,15 @@ export default function RouteScreen() {
     }
   }
 
+  const openMerch = () => activeVisit && navigation.navigate("VisitMerch", { visitId: activeVisit.id, customerId: activeVisit.customer.id, customerName: activeVisit.customer.name })
+
   const handleCheckOut = () => {
     if (!activeVisit || mutating) return
+    if (merch.required.length) {
+      notify({ tone: "warning", title: t("merch.requiredTitle"), message: merch.required.map((part) => t(`merch.${part}`)).join(", ") })
+      openMerch()
+      return
+    }
     if (signature.blocksCheckOut) {
       void ask({
         title: t("signature.requiredTitle"),
@@ -2329,6 +2343,7 @@ export default function RouteScreen() {
       onCheckIn={handleCheckIn}
       onPhoto={() => setCameraVisible(true)}
       workspace={activeWorkspace}
+      merch={activeVisit && merch.total ? { label: t("merch.title"), detail: t("merch.doneOf", { done: merch.done, total: merch.total }), done: merch.done === merch.total, onPress: openMerch } : null}
       planogram={activeVisit && shelves.total ? {
         label: t("planogram.title"),
         detail: t("planogram.doneOf", { done: shelves.done, total: shelves.total }),

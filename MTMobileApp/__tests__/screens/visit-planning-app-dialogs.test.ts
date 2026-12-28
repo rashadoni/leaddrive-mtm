@@ -74,6 +74,7 @@ describe("visit screen", () => {
       "success t(\"visit.photoQueuedTitle\")",
       "success t(\"visit.photoSavedTitle\")",
       "warning copy.issuePausedTitle",
+      "warning t(\"merch.requiredTitle\")",
       "warning t(\"visit.photoLimitTitle\")",
       "warning t(\"visit.photoRequiredTitle\")",
       "warning t(\"visit.syncConflictTitle\")",
