@@ -158,6 +158,24 @@ def skip_the_guide():
         time.sleep(1.5)
 
 
+def close_old_day():
+    """A day an earlier walk left open stands over «Today»; it is closed the way the agent would close it."""
+    card = by_id(dump(), "today-stale-close-day")
+    if not card:
+        return
+    tap(card)
+    for _ in range(30):
+        time.sleep(2)
+        seen = dump()
+        sure = next((n for n in (named(seen, w) for w in ("İndi bağla", "Закрыть сейчас", "Close now")) if n), None)
+        if sure:
+            tap(sure)
+        elif not by_id(seen, "today-stale-close-day"):
+            break
+    frame("old-day")
+    record(not by_id(dump(), "today-stale-close-day"), "The day left open by an earlier walk is closed")
+
+
 def planogram_row(seen):
     """In a visit: the row «Planoqram», not the title of the shelf's own screen."""
     return next((n for n in seen if re.search(rf"(^|, ){WORDS['visit']}", n.get("content-desc", "")) and n["box"][1] > 200), None)
@@ -166,6 +184,7 @@ def planogram_row(seen):
 def open_visit():
     """From «Today» to the visit of our stop; what comes back is the row WORDS["visit"] in it."""
     skip_the_guide()
+    close_old_day()
     start = until("«Today» is open", lambda seen: starts(seen, WORDS["start"]) or (named(seen, WORDS["route"]) and by_id(seen, "guide-spot-today.workday")), 90, "today")
     if starts(dump(), WORDS["start"]):
         tap(start)
