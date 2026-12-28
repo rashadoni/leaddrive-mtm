@@ -18,11 +18,12 @@ import type { MoreStackParamList } from "../../navigation/AppNavigatorAndroidV2"
 import { fieldTheme, themed } from "../../theme/fieldTheme"
 import { isTabletWidth } from "../../theme/layoutBreakpoints"
 import { ordersOfMine, useOrdersStore } from "../../store/orders"
+import { myRequestCopy } from "./my-requests"
 
 import NotificationBell from "../../components/NotificationBell"
 import GuideButton from "../../components/guide/GuideButton"
 
-type MoreRoute = "Notifications" | "AgentOrders" | "Messages" | "Visits" | "GpsHistory" | "Profile"
+type MoreRoute = "Notifications" | "AgentOrders" | "Messages" | "MyRequests" | "Visits" | "GpsHistory" | "Profile"
 
 type MoreAction = {
   route: MoreRoute
@@ -79,6 +80,7 @@ export default function MoreScreen() {
     : i18n.language.toLowerCase().startsWith("en")
       ? { title: "Notifications", body: "Messages, request decisions and deadline reminders" }
       : { title: "Уведомления", body: "Сообщения, решения по заявкам и напоминания о сроках" }
+  const requestsCopy = myRequestCopy(i18n.language)
   const actions: MoreAction[] = [
     // No «Müraciətlərim» for a field agent: leave, absence and time
     // correction are HR accounting and live only in «Mənim uçotum» for the
@@ -95,6 +97,8 @@ export default function MoreScreen() {
       title: messagesCopy.title,
       body: messagesCopy.body,
     },
+    // «Sorğularım» (owner 2026-12-28): every request the agent sent and the manager's answer, in one place.
+    { route: "MyRequests", icon: "file-tray-full-outline", title: requestsCopy.moreTitle, body: requestsCopy.moreBody },
     ...(orders ? [{ route: "AgentOrders", icon: "cart-outline", titleKey: "orders.title", bodyKey: "orders.moreBody" } as const] : []),
     ...COMMON_ACTIONS,
   ]
@@ -111,6 +115,9 @@ export default function MoreScreen() {
         break
       case "Messages":
         navigation.navigate("Messages")
+        break
+      case "MyRequests":
+        navigation.navigate("MyRequests")
         break
       case "Visits":
         navigation.navigate("Visits")

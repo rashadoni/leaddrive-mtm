@@ -35,6 +35,7 @@ import RouteContactDetailScreen from "../screens/base/RouteContactDetailScreen.a
 import VisitWorkspaceScreen from "../screens/visit/VisitWorkspaceScreen"
 import VisitPlanogramsScreen from "../screens/visit/VisitPlanogramsScreen"
 import AgentOrdersScreen from "../screens/orders/AgentOrdersScreen"
+import MyRequestsScreen from "../screens/more/MyRequestsScreen"
 import OrderScreen from "../screens/orders/OrderScreen"
 import PresentationViewerScreen from "../screens/visit/PresentationViewerScreen"
 import DoctorCreateRequestScreen from "../screens/base/DoctorCreateRequestScreen"
@@ -129,6 +130,7 @@ export type MoreStackParamList = {
   MoreHome: undefined
   /** A line of the bell opens the thread it is about. */
   Messages: { threadId?: string } | undefined
+  MyRequests: undefined
   /** «Plansız ziyarətlər»: back under «Daha çox» (owner, 2026-10-20). */
   Visits: undefined
   GpsHistory: undefined
@@ -248,6 +250,7 @@ function MoreStackNavigator() {
     <MoreStack.Navigator screenOptions={{ headerShown: false }}>
       <MoreStack.Screen name="MoreHome" component={withFieldColorScheme(MoreScreen)} />
       <MoreStack.Screen name="Messages" component={withFieldColorScheme(TeamMessagesScreen)} />
+      <MoreStack.Screen name="MyRequests" component={withFieldColorScheme(MyRequestsScreen)} />
       <MoreStack.Screen name="Visits" component={withFieldColorScheme(VisitScreen)} />
       <MoreStack.Screen name="GpsHistory" component={withFieldColorScheme(GpsHistoryScreen)} />
       <MoreStack.Screen name="Profile" component={withFieldColorScheme(ProfileScreen)} />
