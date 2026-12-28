@@ -971,6 +971,11 @@ export default function VisitScreen() {
 
   const handleCheckOut = () => {
     if (!activeVisit || mutating) return
+    if (merch.required.length) {
+      notify({ tone: "warning", title: t("merch.requiredTitle"), message: merch.required.map((part) => t(`merch.${part}`)).join(", ") })
+      openMerch()
+      return
+    }
     if (signature.blocksCheckOut) {
       // Asked first, as on the route tab. A notice raised here went under the
       // pad, which opened in the same tick as a window of its own.
@@ -986,11 +991,6 @@ export default function VisitScreen() {
       }).then((signNow) => {
         if (signNow) signature.openPad()
       })
-      return
-    }
-    if (merch.required.length) {
-      notify({ tone: "warning", title: t("merch.requiredTitle"), message: merch.required.map((part) => t(`merch.${part}`)).join(", ") })
-      openMerch()
       return
     }
     setNotesVisible(true)

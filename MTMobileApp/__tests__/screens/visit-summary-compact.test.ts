@@ -55,7 +55,7 @@ describe("visit actions read as a list", () => {
 
   it("never lets a label break mid-word", () => {
     const stacked = visitScreen.match(/<Text style=\{styles\.secondaryButtonText\} numberOfLines=\{1\}>/g) ?? []
-    // Presentations and tasks, the store's planogram, its order, photo, signature.
-    expect(stacked.length).toBe(5)
+    // Presentations and tasks, merchandising, the store's planogram, its order, photo, signature.
+    expect(stacked.length).toBe(6)
   })
 })

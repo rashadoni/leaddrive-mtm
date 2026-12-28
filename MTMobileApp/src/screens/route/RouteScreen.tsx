@@ -2229,6 +2229,11 @@ export default function RouteScreen() {
 
   const handleCheckOut = () => {
     if (!activeVisit || mutating) return
+    if (merch.required.length) {
+      notify({ tone: "warning", title: t("merch.requiredTitle"), message: merch.required.map((part) => t(`merch.${part}`)).join(", ") })
+      openMerch()
+      return
+    }
     if (signature.blocksCheckOut) {
       void ask({
         title: t("signature.requiredTitle"),
@@ -2242,11 +2247,6 @@ export default function RouteScreen() {
       }).then((signNow) => {
         if (signNow) signature.openPad()
       })
-      return
-    }
-    if (merch.required.length) {
-      notify({ tone: "warning", title: t("merch.requiredTitle"), message: merch.required.map((part) => t(`merch.${part}`)).join(", ") })
-      openMerch()
       return
     }
     setNotesVisible(true)
