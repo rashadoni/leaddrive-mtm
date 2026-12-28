@@ -168,7 +168,7 @@ def close_old_day():
         seen = dump()
         answers = [n for n in seen if n.get("resource-id", "").startswith("app-choice-button")]
         if answers:
-yes = [n for n in answers if re.search("bağla|bitir|Закр|Заверш|Close|End|Finish", n.get("text", "") + n.get("content-desc", ""))]
+            yes = [n for n in answers if re.search("bağla|bitir|Закр|Заверш|Close|End|Finish", n.get("text", "") + n.get("content-desc", ""))]
             tap((yes or answers)[0])
         elif not by_id(seen, "today-stale-close-day"):
             break
