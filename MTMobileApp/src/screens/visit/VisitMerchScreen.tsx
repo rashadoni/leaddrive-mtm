@@ -34,6 +34,7 @@ const STANDS: Record<StandState, number> = { OK: require("../../assets/merch/sta
 const VINYL = require("../../assets/merch/vinyl.png")
 const VINYL_WORN = require("../../assets/merch/vinyl_worn.png")
 const EMPTY = newWork()
+const NO_ANSWER: StandAnswer = { state: null, clientPhotoId: null }
 /** Coverage answers within this, or the agent is told it will go by itself. */
 const SEND_WAIT_MS = 6_000
 
@@ -255,7 +256,7 @@ function Stands({ visitId, work, store, saving, customer, onSave }: Part) {
     <View style={styles.body}>
       {store.stands.map((stand) => (
         <StandCard key={stand.id} stand={stand} answer={work.stands[stand.id]} visitId={visitId} customer={customer}
-          onAnswer={(next) => change(visitId, "stands", ({ stands }) => ({ stands: { ...stands, [stand.id]: { state: null, clientPhotoId: null, ...stands[stand.id], ...next } } }))} />
+          onAnswer={(next) => change(visitId, "stands", ({ stands }) => ({ stands: { ...stands, [stand.id]: { ...(stands[stand.id] ?? NO_ANSWER), ...next } } }))} />
       ))}
       <Text accessibilityLiveRegion="polite" style={asked && !all ? styles.problem : styles.muted}>{all ? "" : t("merch.standHint")}</Text>
       <Primary testID="merch-save" text={t(saving ? "merch.saving" : "merch.save")} disabled={saving} onPress={() => { if (all) onSave("stands").catch(() => {}); else setAsked(true) }} />
