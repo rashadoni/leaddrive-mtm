@@ -2225,7 +2225,7 @@ export default function RouteScreen() {
     }
   }
 
-  const openMerch = () => activeVisit && navigation.navigate("VisitMerch", { visitId: activeVisit.id, customerId: activeVisit.customer.id, customerName: activeVisitWho.place || activeVisitWho.name })
+  const openMerch = () => activeVisit && navigation.navigate("VisitMerch", { visitId: activeVisit.id, customerId: activeVisit.customer.id, customerName: activeVisit.customer.name })
 
   const handleCheckOut = () => {
     if (!activeVisit || mutating) return
