@@ -19,6 +19,8 @@ const HOWS: PayslipHow[] = [
   { kind: "offday", within: 240, over: 0 }, { kind: "offday", within: 0, over: 240 }, { kind: "offday", within: 60, over: 180 }, { kind: "night", minutes: 480, rate: 20 },
   { kind: "tax", base: 98_200, relief: 20_000 }, { kind: "tax", base: 98_200, relief: 0 }, { kind: "share", percent: 0.5, of: 98_200 }, { kind: "order", number: "4-M" }, { kind: "on", day: "2026-12-15" },
   { kind: "adjust", gross: 1_500, withheld: 300 },
+  { kind: "leave", monthly: 121_600, days: 7, compared: { average: 28_000, floor: 25_000, last: 100_000, workDays: 5, of: 20 } }, { kind: "leaveFloor", monthly: 100_000, days: 21, compared: { average: 69_079, floor: 75_000, last: 100_000, workDays: 15, of: 20 } },
+  { kind: "leaveFloor", monthly: 100_000, days: 21, compared: { average: 69_079, floor: 75_000, last: null, workDays: 15, of: 20 } },
 ]
 const KEYS = ["salary", "addition", "trip", "leave", "sick", "other", "overtime", "offday", "night", "bonus.0", "incomeTax", "social", "unemployment", "medical", "leavePaid", "advance", "adjust.2026-11"]
 
@@ -66,4 +68,24 @@ it("reads the certificates and passes the server's refusal on", async () => {
   const decided = Object.assign(new Error("Conflict"), { status: 409, code: "MTM_ATTENDANCE_CERTIFICATE_DECIDED" })
   ;(api.withdrawKabinetCertificate as jest.Mock).mockRejectedValue(decided)
   await expect(withdrawKabinetCertificate("org:me", "c1")).rejects.toBe(decided)
+})
+
+// Leave pay is not less than the salary for the same working days (owner, 2026-12-28; the accountant's example).
+it("says both sums of a leave and what was added, as the CRM does", () => {
+  const said = (language: "az" | "ru" | "en", how: PayslipHow, cents: number) => words(language).how(line({ key: "leave", cents, how }), "AZN")!.replace(/\u00a0/g, " ").split("\n")
+  const floor: PayslipHow = { kind: "leaveFloor", monthly: 100_000, days: 21, compared: { average: 69_079, floor: 75_000, last: 100_000, workDays: 15, of: 20 } }
+  expect(said("az", floor, 75_000)).toEqual(["21 gün. Orta aylıq 1 000,00 ₼ : 30,4 × 21 = 690,79 ₼", "Maaşla: 1 000,00 ₼ : 20 iş günü × 15 = 750,00 ₼", "Məzuniyyət pulu maaşdan az olmur, fərq 59,21 ₼"])
+  expect(said("ru", floor, 75_000)[2]).toBe("Отпускные не меньше оклада, доплата 59,21 ₼")
+  // The average is more: nothing was added.
+  expect(said("ru", { kind: "leave", monthly: 121_600, days: 7, compared: { average: 28_000, floor: 25_000, last: 100_000, workDays: 5, of: 20 } }, 28_000)).toEqual(["7 дней. Средний месяц 1 216,00 ₼ : 30,4 × 7 = 280,00 ₼", "По окладу: 1 000,00 ₼ : 20 рабочих дней × 5 = 250,00 ₼", "Платится большее"])
+  // Two leaves of one month, begun by different salaries: the days and the sum, without one formula for both.
+  expect(said("ru", { ...floor, compared: { ...floor.compared!, last: null, workDays: 2 } } as PayslipHow, 75_000)[1]).toBe("По окладу: 2 рабочих дня = 750,00 ₼")
+  // A payslip approved before the rule has one sum.
+  expect(said("az", { kind: "leave", monthly: 130_000, days: 5 }, 21_382)).toEqual(["5 gün. Orta aylıq 1 300,00 ₼ : 30,4 × 5"])
+})
+
+it("does not say the larger sum by the formula of the smaller", async () => {
+  const compared = { average: 69_079, floor: 75_000, last: 100_000, workDays: 15, of: 20 }, leave = (patch: Record<string, unknown>) => line({ key: "leave", how: { kind: "leaveFloor", monthly: 100_000, days: 21, compared, ...patch } as never })
+  ;(api.getKabinetPay as jest.Mock).mockResolvedValue({ success: true, data: { slips: [{ month: "2027-02", paidOn: "2027-03-05", currency: "AZN", result: { pay: 100, lines: [leave({}), leave({ compared: undefined }), leave({ compared: { ...compared, floor: "750" } }), leave({ kind: "leave", compared: { average: 1 } })] } }] } })
+  expect((await readKabinetPay("org:me"))[0]!.lines.map(one => one.how)).toEqual([{ kind: "leaveFloor", monthly: 100_000, days: 21, compared }, null, null, { kind: "leave", monthly: 100_000, days: 21 }])
 })

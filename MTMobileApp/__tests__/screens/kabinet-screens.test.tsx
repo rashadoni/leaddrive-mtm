@@ -282,6 +282,14 @@ it("shows the newest payslip with how each line came out, and the earlier month 
   expect(mockOpenFile).toHaveBeenCalledWith("org-fixture:office-fixture", { kind: "pay", month: "2026-11", name: "Maaşım 2026-11" })
 })
 
+it("shows both sums of a leave paid by the salary, each on its line", async () => {
+  ;(api.getKabinetPay as jest.Mock).mockResolvedValue({ success: true, data: { slips: [slip("2027-02", 84_900, [
+    { key: "leave", section: "paid", name: null, cents: 75_000, how: { kind: "leaveFloor", monthly: 100_000, days: 21, compared: { average: 69_079, floor: 75_000, last: 100_000, workDays: 15, of: 20 } }, hand: false },
+  ])] } })
+  const shown = texts(await section("pay")).replace(/\u00a0/g, " ")
+  expect(shown.split("\n")).toEqual(expect.arrayContaining(["750,00", "21 gün. Orta aylıq 1 000,00 ₼ : 30,4 × 21 = 690,79 ₼", "Maaşla: 1 000,00 ₼ : 20 iş günü × 15 = 750,00 ₼", "Məzuniyyət pulu maaşdan az olmur, fərq 59,21 ₼"]))
+})
+
 it("says there is no payslip yet, and that a file did not open", async () => {
   ;(api.getKabinetPay as jest.Mock).mockResolvedValue({ success: true, data: { slips: [] } })
   expect(texts(await section("pay"))).toContain(az.kabinet.pay.none)

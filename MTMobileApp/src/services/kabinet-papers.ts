@@ -9,10 +9,14 @@ import { dataOf, day, invalid, MONTH, read, record, text } from "./kabinet"
  * certificates-store.ts). Sums are counted by the server; the phone only says them.
  */
 export type PayslipSection = "paid" | "withheld" | "held" | "given" | "adjust"
+/** `last` — the month's pay of the contract when the leave began; null — not one for all the leaves of the month. */
+export type LeaveCompared = { average: number; floor: number; last: number | null; workDays: number; of: number }
 /** How a line came out; every sum is in cents. A kind the app does not know yet is a line without its «how». */
 export type PayslipHow =
   | { kind: "salary"; monthly: number; worked: number; of: number; changed: boolean }
-  | { kind: "leave"; monthly: number; days: number }
+  // Leave is paid by the average or, where that is more, by the salary for the same working days («leaveFloor»). `compared` — both sums, when the rule reached the leave.
+  | { kind: "leave"; monthly: number; days: number; compared?: LeaveCompared }
+  | { kind: "leaveFloor"; monthly: number; days: number; compared: LeaveCompared }
   | { kind: "trip"; earned: number; workDays: number; days: number }
   | { kind: "sick"; daily: number; days: number }
   | { kind: "overtime"; minutes: number; norm: number }
@@ -29,8 +33,13 @@ export type KabinetPayslip = { month: string; paidOn: string; currency: string; 
 const SECTIONS: readonly PayslipSection[] = ["paid", "withheld", "held", "given", "adjust"]
 /** What each kind is made of: a number that did not come makes the sentence false, so the line is said without it. */
 const HOW: Record<PayslipHow["kind"], readonly string[]> = {
-  salary: ["monthly", "worked", "of"], leave: ["monthly", "days"], trip: ["earned", "workDays", "days"], sick: ["daily", "days"], overtime: ["minutes", "norm"],
+  salary: ["monthly", "worked", "of"], leave: ["monthly", "days"], leaveFloor: ["monthly", "days"], trip: ["earned", "workDays", "days"], sick: ["daily", "days"], overtime: ["minutes", "norm"],
   offday: ["within", "over"], night: ["minutes", "rate"], tax: ["base", "relief"], share: ["percent", "of"], order: [], on: [], adjust: ["gross", "withheld"],
+}
+const number = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value)
+function comparedOf(value: unknown): LeaveCompared | null {
+  if (!record(value) || ![value.average, value.floor, value.workDays, value.of].every(number) || !(value.last === null || number(value.last))) return null
+  return { average: value.average as number, floor: value.floor as number, last: value.last as number | null, workDays: value.workDays as number, of: value.of as number }
 }
 function howOf(value: unknown): PayslipHow | null {
   if (!record(value) || typeof value.kind !== "string" || !Object.prototype.hasOwnProperty.call(HOW, value.kind)) return null
@@ -38,7 +47,13 @@ function howOf(value: unknown): PayslipHow | null {
   if (kind === "order") return text(value.number) ? { kind, number: value.number as string } : null
   if (kind === "on") return day(value.day) ? { kind, day: value.day as string } : null
   const numbers = HOW[kind].map(name => [name, value[name]] as const)
-  if (numbers.some(([, number]) => typeof number !== "number" || !Number.isFinite(number))) return null
+  if (numbers.some(([, one]) => !number(one))) return null
+  if (kind === "leave" || kind === "leaveFloor") {
+    const compared = comparedOf(value.compared)
+    // Without the second sum the line of the larger one would be said by the formula of the smaller.
+    if (kind === "leaveFloor" && !compared) return null
+    return { kind, ...Object.fromEntries(numbers), ...(compared ? { compared } : {}) } as PayslipHow
+  }
   return { kind, ...Object.fromEntries(numbers), ...(kind === "salary" ? { changed: value.changed === true } : {}) } as PayslipHow
 }
 function payslipOf(value: unknown): KabinetPayslip {
@@ -93,7 +108,13 @@ export function payslipWords(say: Say, language: string) {
     if (!about) return line.hand && line.section === "withheld" ? say("kabinet.payslip.byHand") : null
     switch (about.kind) {
       case "salary": return about.worked === about.of && !about.changed ? tell("salaryFull", { count: about.of }) : tell(about.changed ? "salaryChanged" : "salary", { monthly: money(about.monthly), of: about.of, worked: about.worked })
-      case "leave": return tell("leave", { monthly: money(about.monthly), count: about.days })
+      case "leave": case "leaveFloor": {
+        const mean = tell("leave", { monthly: money(about.monthly), count: about.days }), by = about.compared
+        if (!by) return mean
+        const own = by.last === null ? tell("leaveSalarySum", { count: by.workDays, sum: money(by.floor) }) : tell("leaveSalary", { monthly: money(by.last), of: by.of, worked: by.workDays, sum: money(by.floor) })
+        // A row too long for the phone breaks before «×» or «=», never between the sign and its number.
+        return `${mean} = ${money(by.average)}\n${own}`.replace(/ ([×=:]) /g, " $1\u00a0") + `\n${about.kind === "leaveFloor" ? tell("leaveTopUp", { sum: money(line.cents - by.average) }) : tell("leaveMore")}`
+      }
       case "trip": return tell("trip", { earned: money(about.earned), of: about.workDays, count: about.days })
       case "sick": return tell("sick", { daily: money(about.daily), count: about.days })
       case "overtime": return tell("overtime", { hours: hours(about.minutes), norm: hours(about.norm) })

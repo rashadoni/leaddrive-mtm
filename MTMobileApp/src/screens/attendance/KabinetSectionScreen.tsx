@@ -273,10 +273,14 @@ function PayBody({ words }: { words: Words }) {
         return lines.length ? <View key={part.title} testID={`kabinet-pay-part-${part.title}`} style={styles.card}>
           <Text accessibilityRole="header" style={styles.section}>{t(`kabinet.payslip.${part.title}`)}</Text>
           {lines.map((line, index) => {
-            const how = said.how(line, slip.currency)
-            return <View key={line.key} testID={`kabinet-pay-line-${line.key}`} style={[styles.payLine, index > 0 && styles.payLineNext]}>
-              <View style={styles.copy}><Text style={styles.strong}>{said.name(line)}</Text>{how ? <Text style={timeStyles.caption}>{how}</Text> : null}</View>
-              <Text style={styles.strong}>{`${line.cents < 0 ? "−" : part.sign}${sumText(line.cents, language)}`}</Text>
+            const how = said.how(line, slip.currency)?.split("\n") ?? []
+            // One sentence stands beside the sum; a leave with two sums to compare takes the whole width, a sentence to a line.
+            return <View key={line.key} testID={`kabinet-pay-line-${line.key}`} style={index > 0 && styles.payLineNext}>
+              <View style={styles.payLine}>
+                <View style={styles.copy}><Text style={styles.strong}>{said.name(line)}</Text>{how.length === 1 ? <Text style={timeStyles.caption}>{how[0]}</Text> : null}</View>
+                <Text style={styles.strong}>{`${line.cents < 0 ? "−" : part.sign}${sumText(line.cents, language)}`}</Text>
+              </View>
+              {how.length > 1 ? <View style={styles.payHow}>{how.map(one => <Text key={one} style={timeStyles.caption}>{one}</Text>)}</View> : null}
             </View>
           })}
         </View> : null
@@ -619,6 +623,7 @@ const styles = themed(() => StyleSheet.create({
   paySum: { color: timeColor.ink, fontSize: 32, lineHeight: 40, fontWeight: "700" },
   payLine: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   payLineNext: { paddingTop: 10, borderTopWidth: 1, borderColor: timeColor.line },
+  payHow: { gap: 4, paddingTop: 4 },
   choice: { padding: 12 },
   chosen: { borderColor: timeColor.accent },
   choiceRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
