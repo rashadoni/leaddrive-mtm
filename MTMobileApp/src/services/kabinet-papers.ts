@@ -112,7 +112,8 @@ export function payslipWords(say: Say, language: string) {
         const mean = tell("leave", { monthly: money(about.monthly), count: about.days }), by = about.compared
         if (!by) return mean
         const own = by.last === null ? tell("leaveSalarySum", { count: by.workDays, sum: money(by.floor) }) : tell("leaveSalary", { monthly: money(by.last), of: by.of, worked: by.workDays, sum: money(by.floor) })
-        return `${mean} = ${money(by.average)}\n${own}\n${about.kind === "leaveFloor" ? tell("leaveTopUp", { sum: money(line.cents - by.average) }) : tell("leaveMore")}`
+        // A row too long for the phone breaks before «×» or «=», never between the sign and its number.
+        return `${mean} = ${money(by.average)}\n${own}`.replace(/ ([×=:]) /g, " $1\u00a0") + `\n${about.kind === "leaveFloor" ? tell("leaveTopUp", { sum: money(line.cents - by.average) }) : tell("leaveMore")}`
       }
       case "trip": return tell("trip", { earned: money(about.earned), of: about.workDays, count: about.days })
       case "sick": return tell("sick", { daily: money(about.daily), count: about.days })
