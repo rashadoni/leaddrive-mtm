@@ -163,7 +163,8 @@ def planogram_row(seen):
     return next((n for n in seen if re.search(rf"(^|, ){WORDS['visit']}", n.get("content-desc", "")) and n["box"][1] > 200), None)
 
 
-def walk():
+def open_visit():
+    """From «Today» to the visit of our stop; what comes back is the row WORDS["visit"] in it."""
     skip_the_guide()
     start = until("«Today» is open", lambda seen: starts(seen, WORDS["start"]) or (named(seen, WORDS["route"]) and by_id(seen, "guide-spot-today.workday")), 90, "today")
     if starts(dump(), WORDS["start"]):
@@ -202,7 +203,11 @@ def walk():
         elif scroll_to(planogram_row, 5):
             break
         time.sleep(3)
-    tap(until("In the visit there is «Planoqram»", planogram_row, 30, "visit"))
+    return until(f"In the visit there is «{WORDS['visit']}»", planogram_row, 30, "visit")
+
+
+def walk():
+    tap(open_visit())
     until("The shelf opens", lambda seen: by_id(seen, "planogram-back") and (by_id(seen, "planogram-photo-before") or seen[0]), 60, "shelf")
     photograph("before", "before")
 
