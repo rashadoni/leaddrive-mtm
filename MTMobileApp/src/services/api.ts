@@ -1296,6 +1296,11 @@ class ApiClient {
     }, 20_000, 2)
   }
 
+  /** «Sorğularım»: every request this agent sent and the manager's answer (CRM 2026-12-28). */
+  async getMyRequests(signal?: AbortSignal) {
+    return this.request("/mobile/my-requests", { signal }, 20_000, 1)
+  }
+
   async getDoctorCreateRequests(limit = 20, signal?: AbortSignal) {
     return this.request(`/mobile/route-field/contact-create-requests?limit=${encodeURIComponent(String(limit))}`, { signal }, 20_000, 2)
   }
