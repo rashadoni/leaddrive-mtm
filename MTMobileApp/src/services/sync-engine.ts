@@ -5,6 +5,7 @@ import { allRouteCommandJournalEntries, flushRouteCommandJournal } from "./route
 import { allMediaUploads, flushMediaOutbox, type MediaOutboxItem } from "./media-outbox"
 import { flushOrders } from "./agent-orders"
 import { flushPlanogramReports } from "./visit-planograms"
+import { flushMerchReports } from "./visit-merch"
 import { pullAndApplySync } from "./sync-cache"
 import { clearRouteV2RoutesState, syncRouteV2Routes, type RouteV2SyncOutcome } from "./sync-v2-routes"
 import { offlineScopeKey } from "./offline-scope"
@@ -319,6 +320,9 @@ async function performSync(): Promise<MobileSyncResult> {
   // After the outbox, which carries the visit an order may belong to; before the photos, and not in
   // their lane: a photo waiting for its retry must not hold a client's order. Each order keeps its own retry.
   await flushOrders((order) => api.sendAgentOrder(order)).catch(() => {})
+
+  // So with «Merçendayzinq»: the office reads the numbers before the photos have travelled.
+  await flushMerchReports((report) => api.sendMerchReport(report)).catch(() => {})
 
   const mediaPipeline = await runPipeline({
     scopeKey,

@@ -6,6 +6,7 @@ import { noteAnswered, noteUnanswered } from "./connection-health"
 import type { MobileRouteCommandRequest } from "./route-command-journal"
 import type { WorkplaceMoveBody } from "./workplace-place"
 import type { PlanogramReport } from "./visit-planograms"
+import type { MerchReport } from "./visit-merch"
 import { toOrderClients, toOrderProducts, type OrderBody, type OrderClient } from "./agent-orders"
 import { clientApkVersion, clientApplication } from "../runtime/client-release"
 import { clearOfflineBootstrap, newOfflineSessionId, OFFLINE_SESSION_KEY } from "./bootstrap-offline-cache"
@@ -1381,6 +1382,15 @@ class ApiClient {
   }
 
   /** What the agent marked on one shelf of his visit. */
+  /** «Merçendayzinq»: products, stands and the last counts of all of the agent's pharmacies. */
+  async getMerch(signal?: AbortSignal) {
+    return this.request("/mobile/merch", { signal })
+  }
+
+  async sendMerchReport(report: MerchReport) {
+    return this.request("/mobile/merch/reports", { method: "POST", body: JSON.stringify(report) })
+  }
+
   async sendPlanogramReport(report: PlanogramReport) {
     return this.request("/mobile/planograms/reports", { method: "POST", body: JSON.stringify(report) })
   }

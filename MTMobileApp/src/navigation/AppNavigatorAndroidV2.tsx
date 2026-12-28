@@ -34,6 +34,7 @@ import RouteOrganizationDetailScreen from "../screens/base/RouteOrganizationDeta
 import RouteContactDetailScreen from "../screens/base/RouteContactDetailScreen.android"
 import VisitWorkspaceScreen from "../screens/visit/VisitWorkspaceScreen"
 import VisitPlanogramsScreen from "../screens/visit/VisitPlanogramsScreen"
+import VisitMerchScreen from "../screens/visit/VisitMerchScreen"
 import AgentOrdersScreen from "../screens/orders/AgentOrdersScreen"
 import MyRequestsScreen from "../screens/more/MyRequestsScreen"
 import OrderScreen from "../screens/orders/OrderScreen"
@@ -84,6 +85,7 @@ export type RootStackParamList = OwnAttendanceParamList & {
   VisitWorkspace: { visitId: string; name?: string; section?: "presentations" | "tasks" | "summary" }
   /** The shelves of the store this visit is in (owner, 2026-12-13). */
   VisitPlanograms: { visitId: string; customerId: string; customerName?: string }
+  VisitMerch: { visitId: string; customerId: string; customerName?: string }
   /** The orders this agent wrote, and a new one — from a visit or without it (owner, 2026-12-14). */
   AgentOrders: undefined
   /** `photoCount` — the visit's photos the phone knows (taken and queued); the order rules remind of a missing one. */
@@ -525,6 +527,7 @@ export default function AppNavigatorAndroidV2() {
                 <Stack.Screen name="ContactDetail" component={withFieldColorScheme(RouteContactDetailScreen)} />
                 <Stack.Screen name="VisitWorkspace" component={withFieldColorScheme(VisitWorkspaceScreen)} />
                 <Stack.Screen name="VisitPlanograms" component={withFieldColorScheme(VisitPlanogramsScreen)} />
+                <Stack.Screen name="VisitMerch" component={withFieldColorScheme(VisitMerchScreen)} />
                 <Stack.Screen name="AgentOrders" component={withFieldColorScheme(AgentOrdersScreen)} />
                 <Stack.Screen name="Order" component={withFieldColorScheme(OrderScreen)} />
                 <Stack.Screen name="PresentationViewer" component={withFieldColorScheme(PresentationViewerScreen)} />

@@ -26,6 +26,9 @@ export type MediaOutboxItem = {
   scopeKey: string
 }
 
+/** The app's own copy of a shelf's, a stand's or a vinyl's photo: deleted once sent, and it does not hold the queue for ever. */
+const isKeptCopy = (item: MediaOutboxItem) => Boolean(item.planogramId) || (item.category ?? "").startsWith("merch_")
+
 async function read(): Promise<MediaOutboxItem[]> {
   const raw = await AsyncStorage.getItem(STORAGE_KEY)
   if (!raw) return []
@@ -120,10 +123,10 @@ export async function flushMediaOutbox(
   let earliestRetryAt: number | null = null
   let lastError: string | undefined
   for (const item of pending) {
-    try { await send(item); await acknowledgeMediaUpload(item.id); sent += 1; if (item.planogramId) await forgetShelfPhoto(item.filePath) }
+    try { await send(item); await acknowledgeMediaUpload(item.id); sent += 1; if (isKeptCopy(item)) await forgetShelfPhoto(item.filePath) }
     catch (error) {
       // A shelf's photo the server will never take (the visit is long over, the shelf has enough) must not hold the queue.
-      if (item.planogramId && item.attempts >= 7 && [400, 403, 409, 410, 413, 415, 422].includes(Number((error as { status?: number })?.status))) {
+      if (isKeptCopy(item) && item.attempts >= 7 && [400, 403, 409, 410, 413, 415, 422].includes(Number((error as { status?: number })?.status))) {
         await acknowledgeMediaUpload(item.id)
         await forgetShelfPhoto(item.filePath)
         dropped += 1
