@@ -1,14 +1,18 @@
 """LeadDrive Time in Google Play, from GitHub itself (.github/workflows/play-time-release.yml).
 
-Two actions:
+Three actions:
   status  what each track holds and which languages the listing has; writes nothing (the edit it opens is deleted);
   send    uploads the bundle, makes it the production release with the notes of docs/google-play/time/whats-new.json and
-          sends it to Google's review. Only after the owner's word.
+          sends it to Google's review. Only after the owner's word;
+  data-safety  writes the store's «Data safety» form as docs/google-play/time/data-safety.csv says. Google has no way to read
+          the form back: the file is what it holds. Only after the owner's word.
 
 There is no key. GitHub signs who is running, Google trades that for a token of the service account for half an hour, and
 accepts it only from this workflow on `main` (the condition of the provider; how it was set up — docs/google-play/time/README.md).
 """
+import csv
 import hashlib
+import io
 import json
 import os
 import sys
@@ -76,6 +80,34 @@ def notes_for(languages, notes):
     return chosen
 
 
+def data_safety(text):
+    """What the form says, checked before Google hears it: {type: {collected, shared, optional, ephemeral, purposes}}."""
+    header, *rows = list(csv.reader(io.StringIO(text)))
+    if header != ["Question ID (machine readable)", "Response ID (machine readable)", "Response value", "Answer requirement", "Human-friendly question label"] or any(len(row) != 5 for row in rows):
+        raise Refused("data-safety.csv is not the file Google exports")
+    said = {(question, answer): value for question, answer, value, *_ in rows if value}
+    types = {answer: {"collected": False, "shared": False, "optional": None, "ephemeral": None, "purposes": set()} for (question, answer) in said if question.startswith("PSL_DATA_TYPES_")}
+    for (question, answer), value in said.items():
+        if not question.startswith("PSL_DATA_USAGE_RESPONSES:"):
+            continue
+        _, name, part = question.split(":")
+        if name not in types:
+            raise Refused(f"{name} is answered and not declared")
+        one = types[name]
+        if part == "PSL_DATA_USAGE_COLLECTION_AND_SHARING":
+            one["collected" if answer.endswith("COLLECTED") else "shared"] = value == "TRUE"
+        elif part == "PSL_DATA_USAGE_EPHEMERAL":
+            one["ephemeral"] = value == "TRUE"
+        elif part == "DATA_USAGE_USER_CONTROL":
+            one["optional"] = answer.endswith("OPTIONAL")
+        elif part == "DATA_USAGE_COLLECTION_PURPOSE":
+            one["purposes"].add(answer)
+    for name, one in types.items():
+        if not one["collected"] or one["optional"] is None or one["ephemeral"] is None or not one["purposes"]:
+            raise Refused(f"{name} is declared and not answered in full")
+    return types
+
+
 def described(release):
     share = f" {round(release['userFraction'] * 100)}%" if release.get("userFraction") else ""
     return f"{release.get('name', '—')} [{', '.join(release.get('versionCodes', [])) or 'no build'}] {release.get('status')}{share}"
@@ -123,8 +155,15 @@ class Play:
 
 def main(argv):
     action = argv[0] if argv else ""
-    if action not in ("status", "send"):
-        raise Refused("play_release.py status | send <bundle.aab> <versionCode> <notes.json>")
+    if action not in ("status", "send", "data-safety"):
+        raise Refused("play_release.py status | send <bundle.aab> <versionCode> <notes.json> | data-safety <data-safety.csv>")
+    if action == "data-safety":
+        with open(argv[1], encoding="utf8") as file:
+            text = file.read()
+        types = data_safety(text)
+        call("POST", f"{API}{APP}/dataSafety", sign_in(), {"safetyLabels": text})
+        print(f"Google took the «Data safety» form: {len(types)} types — {', '.join(sorted(types))}")
+        return
     with Play(sign_in()) as play:
         if action == "send":
             with open(argv[1], "rb") as file:
