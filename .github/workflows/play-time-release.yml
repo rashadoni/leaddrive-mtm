@@ -2,15 +2,16 @@ name: LeadDrive Time in Google Play
 
 # `status` reads what Google Play holds and writes nothing. `send` takes the bundle of a finished build of main, makes it
 # the production release and sends it to Google's review — only after the owner's word (docs/google-play/time/README.md,
-# section 8). There is no key in this repository: Google trusts this very file on main and nothing else, so renaming it or
+# section 8). `data-safety` writes the store's form about data from docs/google-play/time/data-safety.csv, also only after the
+# owner's word. There is no key in this repository: Google trusts this very file on main and nothing else, so renaming it or
 # running it from a branch is refused by Google itself.
 on:
   workflow_dispatch:
     inputs:
       action:
-        description: status reads; send publishes.
+        description: status reads; send publishes; data-safety writes the form about data.
         type: choice
-        options: [status, send]
+        options: [status, send, data-safety]
         default: status
       build_run:
         description: send only - run id of the build of main whose APK is public already.
@@ -44,6 +45,11 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/ci/play_release.py status | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Write the «Data safety» form
+        if: inputs.action == 'data-safety'
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/play_release.py data-safety docs/google-play/time/data-safety.csv | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Take the bundle of the build of main
         if: inputs.action == 'send'
         id: build
