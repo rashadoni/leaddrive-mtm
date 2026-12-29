@@ -18,7 +18,7 @@ const panel = (patch: Partial<KabinetPanel> = {}): KabinetPanel => ({
   today: { date: "2027-01-11", status: "STARTED", startedAt: "2027-01-11T05:02:00.000Z", completedAt: null, workedSeconds: 7200 },
   leave: { state: "READY", remainingDays: 14, entitledDays: 21, usedDays: 7, plannedDays: 0, workYear: { from: "2026-03-03", to: "2027-03-02" }, eligibleFrom: null },
   documents: { turn: 1, signed: 3, first: { id: "cdocfixture000000000000001", title: "Məzuniyyət əmri № 47-M" } },
-  requests: { pending: 1 }, file: { percent: 80, missing: 2 }, month: { workedDays: 7, lateCount: 1 }, pay: null, certificates: { waiting: 0, ready: 0 }, colleagues: 12, lead: null, news: null,
+  requests: { pending: 1 }, file: { percent: 80, missing: 2 }, fileRequest: null, month: { workedDays: 7, lateCount: 1 }, pay: null, certificates: { waiting: 0, ready: 0 }, colleagues: 12, lead: null, news: null,
   ...patch,
 })
 const holiday = { id: "a1", title: "Yeni il tətili", body: "Ofis bağlıdır.", pinned: true, department: null, showUntil: null, publishedAt: "2026-12-20T09:00:00.000Z", author: "Kadrlar" }
@@ -70,14 +70,25 @@ it("says each state of the day, and nothing to sign is not a hot tile", () => {
   expect(day("NONE")[1]!.hot).toBeUndefined()
 })
 
+it("puts what HR ask about the person's own file beside the day, until it is sent (2026-12-29)", () => {
+  const wall = (fileRequest: KabinetPanel["fileRequest"]) => kabinetWall(panel({ fileRequest }), { requestsAllowed: true })
+  const asked = wall({ state: "asked", origin: "hr", questions: 8, answered: 3, dueOn: "2027-01-15" })
+  expect(tileIds(asked)[0]).toBe("today: day,file,toSign")
+  expect(asked[0]!.tiles[1]).toMatchObject({ hot: true, title: { key: "kabinet.file.hotAsked" }, desc: { key: "kabinet.file.hotAskedUntil", values: { answered: 3, total: 8, date: "2027-01-15" } }, action: { key: "kabinet.file.continue" }, go: { section: "file" } })
+  expect(wall({ state: "returned", origin: "hr", questions: 1, answered: 0, dueOn: null })[0]!.tiles[1]).toMatchObject({ title: { key: "kabinet.file.hotReturned", values: { count: 1 } }, action: { key: "kabinet.file.answer" } })
+  const sent = wall({ state: "sent", origin: "hr", questions: 8, answered: 8, dueOn: null })
+  expect(tileIds(sent)[0]).toBe("today: day,toSign"); expect(sent[2]!.tiles[3]).toMatchObject({ id: "me", desc: { key: "kabinet.file.checkingDesc" } })
+})
+
 it("names every key the wall says in all three languages", () => {
   const keys = new Set<string>()
   const lead = panel({ lead: { pending: 0, arrived: 0, expected: 0 }, leave: null, file: null, month: null })
   const withNews = panel({ news: { announcements: [holiday, { ...holiday, id: "a2", pinned: false }], total: 2, birthdaysShown: true, birthdays: birthdays() } })
   const papers = panel({ pay: "2026-12", certificates: { waiting: 1, ready: 0 } }), taken = panel({ certificates: { waiting: 0, ready: 1 } })
+  const asked = (["asked", "returned", "sent"] as const).flatMap(state => (["hr", "self"] as const).flatMap(origin => [0, 2].map(answered => panel({ fileRequest: { state, origin, questions: 4, answered, dueOn: answered ? "2027-01-12" : null } }))))
   const newsOff = panel({ news: { announcements: [holiday], total: 1, birthdaysShown: false, birthdays: [] } })
   for (const status of ["NONE", "STARTED", "PAUSED", "COMPLETED"] as const)
-    for (const each of [panel({ today: { ...panel().today, status } }), lead, withNews, newsOff, papers, taken])
+    for (const each of [panel({ today: { ...panel().today, status } }), lead, withNews, newsOff, papers, taken, ...asked])
       for (const block of kabinetWall(each, { requestsAllowed: true })) {
         keys.add(block.title.key)
         for (const tile of block.tiles) for (const words of [tile.title, tile.desc, tile.action]) if (words) keys.add(words.key)
@@ -101,9 +112,9 @@ it("reads the panel and keeps only what it draws", async () => {
   ;(api.getKabinetPanel as jest.Mock).mockResolvedValue({ success: true, data: { person: {} } })
   await expect(readKabinetPanel("org:me")).rejects.toThrow("KABINET_PANEL_INVALID")
   // A server without payroll yet, or an answer that is not a month: the wall still opens.
-  const { pay: _pay, certificates: _certificates, ...older } = panel()
+  const { pay: _pay, certificates: _certificates, fileRequest: _fileRequest, ...older } = panel()
   ;(api.getKabinetPanel as jest.Mock).mockResolvedValue({ success: true, data: older })
-  await expect(readKabinetPanel("org:me")).resolves.toMatchObject({ pay: null, certificates: { waiting: 0, ready: 0 } })
+  await expect(readKabinetPanel("org:me")).resolves.toMatchObject({ pay: null, certificates: { waiting: 0, ready: 0 }, fileRequest: null })
   ;(api.getKabinetPanel as jest.Mock).mockResolvedValue({ success: true, data: { ...panel(), pay: "2026-13" } })
   await expect(readKabinetPanel("org:me")).resolves.toMatchObject({ pay: null })
 })

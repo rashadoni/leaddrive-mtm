@@ -1,5 +1,7 @@
 jest.mock("react-native-vector-icons/Ionicons", () => "Icon")
 jest.mock("../../src/components/LightScreenStatusBar", () => () => null)
+jest.mock("react-native-fs", () => ({ __esModule: true, default: { unlink: jest.fn() } }))
+jest.mock("../../src/components/PhotoCaptureModal", () => ({ __esModule: true, default: () => null }))
 jest.mock("@react-native-async-storage/async-storage", () => require("@react-native-async-storage/async-storage/jest/async-storage-mock"))
 import React from "react"
 import { Linking } from "react-native"
@@ -191,6 +193,11 @@ it("shows the own file with the secret numbers masked and HR's gaps by name", as
   expect(shown).toContain(az.kabinet.me.hidden.replace("{{value}}", "••••P7Q"))
   expect(shown).toContain(az.kabinet.dossier.docKinds.id_card)
   expect(node(tree, "kabinet-my-data-missing").props.children).toBe("Boş qalanlar: ailə vəziyyəti, təhsil")
+  // A birthday and the day of a contract with their year (until 2026-12-29 the app said «2 aprel»).
+  expect(shown.split("\n")).toEqual(expect.arrayContaining(["2 aprel 1990", "3 mart 2024"]))
+  // Something changed: the person says so from here.
+  await press(tree, "kabinet-my-data-file")
+  expect(mockNavigate).toHaveBeenLastCalledWith("KabinetSection", { section: "file" })
 })
 
 it("shows the month as the timesheet counts it and moves between the months the server offers", async () => {

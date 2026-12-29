@@ -476,6 +476,8 @@ class ApiClient {
           && data.code === 'MTM_ATTENDANCE_INSTALLATION_ALREADY_REQUESTED' && data.data?.committed === false) {
           (err as RetryableSyncError & {committed?: false}).committed = false
         }
+        // The questions about the own file name the field and the reason (`address.registered:REQUIRED`), never the answer.
+        if (path.startsWith("/mobile/route-field/attendance/file-request") && typeof data.problem === "string" && /^[A-Za-z0-9_.:]{1,80}$/.test(data.problem)) err.problem = data.problem
         err.retryAfterMs = retryAfterMsFromHeader(res.headers?.get?.("Retry-After"))
         if (typeof data.recommendedPageSize === "number" && Number.isFinite(data.recommendedPageSize)) {
           err.recommendedPageSize = Math.max(1, Math.min(500, Math.floor(data.recommendedPageSize)))
@@ -866,6 +868,22 @@ class ApiClient {
   }
   withdrawKabinetCertificate(id: string, guard: () => void) {
     return this.request(`/mobile/route-field/attendance/certificates/${encodeURIComponent(id)}`, { method: "DELETE" }, 20_000, 2, guard)
+  }
+  /** «Şəxsi məlumatlarım»: what HR ask for the person's own file (leaddrive-v2 src/lib/mtm/file-requests-store.ts). */
+  getKabinetFileRequest(guard: () => void) {
+    return this.request("/mobile/route-field/attendance/file-request", {}, 20_000, 2, guard)
+  }
+  putKabinetFileAnswer(input: { question: string; value: Record<string, unknown> }, guard: () => void) {
+    return this.request("/mobile/route-field/attendance/file-request", { method: "PUT", body: JSON.stringify(input) }, 20_000, 2, guard)
+  }
+  postKabinetFileRequest(input: { action: "send" | "withdraw" } | { action: "change"; topic: string }, guard: () => void) {
+    return this.request("/mobile/route-field/attendance/file-request", { method: "POST", body: JSON.stringify(input) }, 20_000, 2, guard)
+  }
+  uploadKabinetFilePhoto(side: "front" | "back", path: string, guard: () => void) {
+    const body = new FormData()
+    body.append("side", side)
+    body.append("file", { uri: `file://${path.replace(/^file:\/\//, "")}`, type: "image/jpeg", name: `${side}.jpg` } as unknown as Blob)
+    return this.request("/mobile/route-field/attendance/file-request/photo", { method: "POST", body }, 60_000, 2, guard)
   }
   /** Where a payslip or a certificate is read as a PDF: the address and the headers of the signed-in person. */
   kabinetFileSource(file: import("./kabinet-files").KabinetFile): { uri: string; headers: Record<string, string> } | null {

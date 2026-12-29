@@ -4,6 +4,8 @@ const MAX_RETRY_DELAY_MS = 15 * 60_000
 export type RetryableSyncError = Error & {
   code?: string
   status?: number
+  /** The field a refused answer is about and why (`address.registered:REQUIRED`); only the questions about the own file send it. */
+  problem?: string
   retryAfterMs?: number
   /** Optional server hint for a safe replay of an oversized read page. */
   recommendedPageSize?: number
