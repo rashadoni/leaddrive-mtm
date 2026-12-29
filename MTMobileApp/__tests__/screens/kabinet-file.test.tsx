@@ -158,7 +158,7 @@ it("puts what HR ask first on the wall, and says it is being checked once sent",
   }
   mocked.getKabinetPanel!.mockImplementation(() => answer(panel))
   const tree = await render(<KabinetScreen />)
-  expect(texts(tree)).toContain("1 / 4 cavab hazırdır, son gün 12 yanvar")
+  expect(texts(tree)).toContain("1 / 4 hazırdır, son gün 12 yanvar")
   await press(tree, "kabinet-tile-file"); expect(mockNavigate).toHaveBeenLastCalledWith("KabinetSection", { section: "file" })
   panel.fileRequest.state = "sent"
   const later = await render(<KabinetScreen />)

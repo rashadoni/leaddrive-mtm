@@ -2061,7 +2061,7 @@
       "changedText": "Köçmüsünüz, ailə qurmusunuz, vəsiqəni dəyişmisiniz: buradan bildirin, kadrlar şöbəsi təsdiq etsin.",
       "nothingAsked": "Hazırda sizdən heç nə soruşulmur.",
       "hotAsked": "Kadrlar şöbəsi məlumatlarınızı soruşur",
-      "hotAskedUntil": "{{answered}} / {{total}} cavab hazırdır, son gün {{date}}",
+      "hotAskedUntil": "{{answered}} / {{total}} hazırdır, son gün {{date}}",
       "hotReturned": "{{count}} cavabı düzəltmək lazımdır",
       "hotReturned_one": "Bir cavabı düzəltmək lazımdır",
       "hotReturned_few": "{{count}} cavabı düzəltmək lazımdır",

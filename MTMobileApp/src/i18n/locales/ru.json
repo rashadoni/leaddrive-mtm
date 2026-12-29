@@ -2061,7 +2061,7 @@
       "changedText": "Переехали, поженились, сменили удостоверение: сообщите здесь, кадры подтвердят.",
       "nothingAsked": "Сейчас у вас ничего не спрашивают.",
       "hotAsked": "Кадры просят ваши данные",
-      "hotAskedUntil": "Готово ответов: {{answered}} из {{total}}, последний день {{date}}",
+      "hotAskedUntil": "Готово {{answered}} из {{total}}, до {{date}}",
       "hotReturned": "Надо поправить {{count}} ответа",
       "hotReturned_one": "Один ответ надо поправить",
       "hotReturned_few": "Надо поправить {{count}} ответа",

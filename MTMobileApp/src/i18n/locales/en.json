@@ -2061,7 +2061,7 @@
       "changedText": "Moved, got married, changed your document: say it here, HR will confirm it.",
       "nothingAsked": "Nothing is asked of you now.",
       "hotAsked": "HR ask for your details",
-      "hotAskedUntil": "{{answered}} of {{total}} answers ready, the last day is {{date}}",
+      "hotAskedUntil": "{{answered}} of {{total}} ready, by {{date}}",
       "hotReturned": "{{count}} answers need correcting",
       "hotReturned_one": "One answer needs correcting",
       "hotReturned_few": "{{count}} answers need correcting",
