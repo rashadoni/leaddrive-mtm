@@ -14,8 +14,9 @@ const TIME_PUSH_ROUTES: Readonly<Record<string, string>> = { AttendanceExplanati
   Orders: "AgentOrders",
   // HR's new announcement (2026-12-21, «Elanlar və ad günləri»): the first screen, where the block shows it.
   OwnKabinet: "OwnKabinet" }
-/** What of «Kabinetim» a push is about: a payslip that became ready, HR's answer to a certificate (2026-12-26). */
-const KABINET_PUSH_SECTIONS = ["pay", "certificates"] as const
+/** What of «Kabinetim» a push is about: a payslip that became ready, HR's answer to a certificate (2026-12-26), HR's questions
+ *  about the person's own file (`me`, 2026-12-29) — those open at the question itself. */
+const KABINET_PUSH_SECTIONS = { pay: "pay", certificates: "certificates", me: "file" } as const
 
 /** The native side says «target» or «target/section». */
 export function timeRouteForPushTarget(target: unknown): string | null {
@@ -24,9 +25,10 @@ export function timeRouteForPushTarget(target: unknown): string | null {
 }
 
 /** The section of «Kabinetim» the push names; any other push opens the screen alone. */
-export function kabinetSectionForPushTarget(target: unknown): (typeof KABINET_PUSH_SECTIONS)[number] | null {
+export function kabinetSectionForPushTarget(target: unknown): (typeof KABINET_PUSH_SECTIONS)[keyof typeof KABINET_PUSH_SECTIONS] | null {
   if (typeof target !== "string" || timeRouteForPushTarget(target) !== "OwnKabinet") return null
-  return KABINET_PUSH_SECTIONS.find(section => target === `OwnKabinet/${section}`) ?? null
+  const section = target.slice("OwnKabinet/".length)
+  return Object.prototype.hasOwnProperty.call(KABINET_PUSH_SECTIONS, section) ? KABINET_PUSH_SECTIONS[section as keyof typeof KABINET_PUSH_SECTIONS] : null
 }
 
 /** The target of the notification that opened or resumed the app, read once. */

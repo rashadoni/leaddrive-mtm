@@ -28,6 +28,8 @@ export type KabinetPanel = {
   documents: { turn: number; signed: number; first: { id: string; title: string } | null }
   requests: { pending: number }
   file: { percent: number; missing: number } | null
+  /** «Şəxsi məlumatlarım»: what HR ask, or a change of one's own; how far it is, without a word of what is in it. */
+  fileRequest: { state: "asked" | "returned" | "sent"; origin: "hr" | "self"; questions: number; answered: number; dueOn: string | null } | null
   month: { workedDays: number; lateCount: number } | null
   /** «Maaşım»: the newest month (`2027-01`) whose payslip is ready; the sum stays behind the tile. */
   pay: string | null
@@ -173,6 +175,9 @@ function panelOf(data: Record<string, unknown>): KabinetPanel {
   const first = record(documents.first) && typeof documents.first.id === "string" && typeof documents.first.title === "string"
     ? { id: documents.first.id, title: documents.first.title } : null
   const file = record(data.file) ? { percent: count(data.file.percent), missing: count(data.file.missing) } : null
+  const asked = data.fileRequest
+  const fileRequest: KabinetPanel["fileRequest"] = record(asked) && (asked.state === "asked" || asked.state === "returned" || asked.state === "sent")
+    ? { state: asked.state, origin: asked.origin === "self" ? "self" : "hr", questions: count(asked.questions), answered: count(asked.answered), dueOn: day(asked.dueOn) } : null
   const month = record(data.month) ? { workedDays: count(data.month.workedDays), lateCount: count(data.month.lateCount) } : null
   const certificates = record(data.certificates) ? { waiting: count(data.certificates.waiting), ready: count(data.certificates.ready) } : { waiting: 0, ready: 0 }
   const lead = record(data.lead) ? { pending: maybeCount(data.lead.pending), arrived: maybeCount(data.lead.arrived), expected: maybeCount(data.lead.expected) } : null
@@ -184,7 +189,7 @@ function panelOf(data: Record<string, unknown>): KabinetPanel {
     leave: leaveOf(data.leave),
     documents: { turn: count(documents.turn), signed: count(documents.signed), first },
     requests: { pending: record(data.requests) ? count(data.requests.pending) : 0 },
-    file, month, pay: typeof data.pay === "string" && MONTH.test(data.pay) ? data.pay : null, certificates, colleagues: count(data.colleagues), lead, news: newsOf(data.news),
+    file, fileRequest, month, pay: typeof data.pay === "string" && MONTH.test(data.pay) ? data.pay : null, certificates, colleagues: count(data.colleagues), lead, news: newsOf(data.news),
   }
 }
 
@@ -339,7 +344,7 @@ export async function setKabinetBirthdayHidden(scope: string, hidden: boolean): 
 // ── The wall ────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Where a tile leads: a tab of Time, or one of the kabinet's sections. */
-export type KabinetSection = "sign" | "docs" | "certificates" | "me" | "tabel" | "pay" | "leave" | "colleagues" | "approvals" | "team" | "news"
+export type KabinetSection = "sign" | "docs" | "certificates" | "me" | "file" | "tabel" | "pay" | "leave" | "colleagues" | "approvals" | "team" | "news"
 export type KabinetTarget = { tab: "OwnWorkday" | "OwnRequests" } | { section: KabinetSection }
 export type KabinetWords = { key: string; values?: Record<string, string | number> }
 export type KabinetTile = { id: string; icon: string; title: KabinetWords; desc: KabinetWords; hot?: boolean; action?: KabinetWords; go: KabinetTarget }
@@ -376,6 +381,14 @@ export function kabinetWall(panel: KabinetPanel, options: { requestsAllowed: boo
       action: { key: "kabinet.today.signNow" }, go: { section: "sign" } }
     : { id: "toSign", icon: "create-outline", title: { key: "kabinet.today.nothingToSign" }, desc: { key: "kabinet.today.nothingToSignDesc" }, go: { section: "sign" } }
 
+  // What HR ask for the person's own file waits here until it is sent (owner, 2026-12-29).
+  const asked = panel.fileRequest && panel.fileRequest.state !== "sent" ? panel.fileRequest : null
+  const fileTile: KabinetTile[] = !asked ? [] : [{ id: "file", icon: "person-circle-outline", hot: true,
+    title: asked.state === "returned" ? { key: "kabinet.file.hotReturned", values: { count: asked.questions } } : asked.origin === "self" ? { key: "kabinet.file.hotSelf" } : { key: "kabinet.file.hotAsked" },
+    desc: asked.state === "returned" ? { key: "kabinet.file.hotReturnedText" } : asked.dueOn ? { key: "kabinet.file.hotAskedUntil", values: { answered: asked.answered, total: asked.questions, date: asked.dueOn } }
+      : { key: "kabinet.file.waitingDesc", values: { answered: asked.answered, total: asked.questions } },
+    action: { key: asked.state === "asked" && asked.answered > 0 ? "kabinet.file.continue" : "kabinet.file.answer" }, go: { section: "file" } }]
+
   const leave = panel.leave
   const leaveDesc: KabinetWords = leave?.state === "READY" && leave.remainingDays !== null
     ? { key: "kabinet.today.leaveLeft", values: { days: leave.remainingDays } }
@@ -400,7 +413,7 @@ export function kabinetWall(panel: KabinetPanel, options: { requestsAllowed: boo
         : panel.certificates.ready > 0 ? { key: "kabinet.tiles.certificatesReady", values: { count: panel.certificates.ready } } : { key: "kabinet.tiles.certificatesDesc" },
       go: { section: "certificates" } },
     { id: "me", icon: "person-circle-outline", title: { key: "kabinet.tiles.me" },
-      desc: panel.file && panel.file.missing > 0 ? { key: "kabinet.tiles.fileMissing", values: { count: panel.file.missing } } : panel.file ? { key: "kabinet.tiles.fileFull" } : { key: "kabinet.tiles.meDesc" },
+      desc: panel.fileRequest?.state === "sent" ? { key: "kabinet.file.checkingDesc" } : panel.file && panel.file.missing > 0 ? { key: "kabinet.tiles.fileMissing", values: { count: panel.file.missing } } : panel.file ? { key: "kabinet.tiles.fileFull" } : { key: "kabinet.tiles.meDesc" },
       go: { section: "me" } },
     { id: "colleagues", icon: "people-outline", title: { key: "kabinet.tiles.colleagues" },
       desc: panel.colleagues > 0 ? { key: "kabinet.tiles.people", values: { count: panel.colleagues } } : { key: "kabinet.tiles.colleaguesDesc" }, go: { section: "colleagues" } },
@@ -426,7 +439,7 @@ export function kabinetWall(panel: KabinetPanel, options: { requestsAllowed: boo
         : { key: "kabinet.news.birthdayOn", values: { date: person.date } }, go: { section: "news" } })) : []),
   ]
   return [
-    { id: "today", title: { key: "kabinet.today.title" }, tiles: [dayTile, signTile] },
+    { id: "today", title: { key: "kabinet.today.title" }, tiles: [dayTile, ...fileTile, signTile] },
     { id: "work", title: { key: "kabinet.blocks.work" }, tiles: work },
     { id: "papers", title: { key: "kabinet.blocks.papers" }, tiles: papers },
     ...(leadTiles.length ? [{ id: "lead" as const, title: { key: "kabinet.blocks.lead" }, tiles: leadTiles }] : []),

@@ -22,11 +22,13 @@ import { formatLocalizedDate } from "../../lib/format-localized-date"
 import { useAutoRefresh } from "../../hooks/useAutoRefresh"
 import { useHeaderTop } from "../../hooks/useTabBarHeight"
 import { themed } from "../../theme/fieldTheme"
+import type { FileTopic } from "../../services/kabinet-file"
+import KabinetFileBody from "./KabinetFileBody"
 import { useKabinetWords } from "./KabinetScreen"
 
 type Words = ReturnType<typeof useKabinetWords>
 const TITLES: Record<KabinetSection, string> = {
-  sign: "kabinet.tiles.sign", docs: "kabinet.tiles.docs", me: "kabinet.tiles.me", tabel: "kabinet.tiles.tabel", pay: "kabinet.tiles.pay", certificates: "kabinet.tiles.certificates", leave: "kabinet.tiles.leave",
+  sign: "kabinet.tiles.sign", docs: "kabinet.tiles.docs", me: "kabinet.tiles.me", file: "kabinet.file.title", tabel: "kabinet.tiles.tabel", pay: "kabinet.tiles.pay", certificates: "kabinet.tiles.certificates", leave: "kabinet.tiles.leave",
   colleagues: "kabinet.tiles.colleagues", approvals: "kabinet.tiles.approvals", team: "kabinet.tiles.team", news: "kabinet.news.allTitle",
 }
 
@@ -161,12 +163,21 @@ function MeBody({ words }: { words: Words }) {
     return { panel, mine }
   })
   useEffect(() => { void state.load() }, [state.load])
-  const { t, day } = words
+  const navigation = useNavigation<NavigationProp<KabinetParamList>>()
+  const { t, fullDay } = words
   const pick = (group: string, value: string | null) => value ? String(t(`kabinet.dossier.${group}.${value}`, { defaultValue: value })) : null
   return <Waiting state={state} words={words}>{({ panel, mine }) => {
     const { person, family, education, military, contract } = mine.dossier
+    const asked = panel.fileRequest
     return <View testID="kabinet-my-data" style={styles.gap}>
       <Text style={timeStyles.caption}>{t("kabinet.me.about")}</Text>
+      <Pressable testID="kabinet-my-data-file" accessibilityRole="button" onPress={() => navigation.navigate("KabinetSection", { section: "file" })} style={({ pressed }) => [styles.card, asked && asked.state !== "sent" ? styles.hot : null, pressed && timeStyles.pressed]}>
+        <Text style={styles.name}>{!asked ? t("kabinet.file.changedTitle") : asked.state === "sent" ? t("kabinet.file.checkingDesc") : asked.state === "returned" ? t("kabinet.file.hotReturned", { count: asked.questions })
+          : t(asked.origin === "self" ? "kabinet.file.hotSelf" : "kabinet.file.hotAsked")}</Text>
+        <Text style={timeStyles.caption}>{!asked ? t("kabinet.file.changedText") : asked.state === "sent" ? t("kabinet.file.sentText") : asked.state === "returned" ? t("kabinet.file.hotReturnedText")
+          : t("kabinet.file.waitingDesc", { answered: asked.answered, total: asked.questions })}</Text>
+        <Text style={timeStyles.actionText}>{t(!asked ? "kabinet.file.tell" : asked.state === "sent" ? "kabinet.file.change" : asked.answered > 0 && asked.state === "asked" ? "kabinet.file.continue" : "kabinet.file.answer")}</Text>
+      </Pressable>
       <View style={styles.card}>
         <Text style={styles.section}>{t("kabinet.me.work")}</Text>
         <Fact label={t("kabinet.me.position")} value={panel.person.position} />
@@ -177,7 +188,7 @@ function MeBody({ words }: { words: Words }) {
       <View style={styles.card}>
         <Text style={styles.section}>{t("kabinet.dossier.sectionDocument")}</Text>
         <Fact label={t("kabinet.dossier.legalName")} value={person.legalName} />
-        <Fact label={t("kabinet.dossier.birthDate")} value={person.birthDate ? day(person.birthDate) : null} />
+        <Fact label={t("kabinet.dossier.birthDate")} value={person.birthDate ? fullDay(person.birthDate) : null} />
         <Fact label={t("kabinet.dossier.docKind")} value={pick("docKinds", person.docKind)} />
         <Fact label={t("kabinet.dossier.fin")} value={mine.masked.fin ? t("kabinet.me.hidden", { value: mine.masked.fin }) : null} />
         <Fact label={t("kabinet.dossier.docNumber")} value={mine.masked.docNumber ? t("kabinet.me.hidden", { value: mine.masked.docNumber }) : null} />
@@ -186,7 +197,7 @@ function MeBody({ words }: { words: Words }) {
       <View style={styles.card}>
         <Text style={styles.section}>{t("kabinet.dossier.sectionFamily")}</Text>
         <Fact label={t("kabinet.dossier.maritalStatus")} value={pick("marital", family.maritalStatus)} />
-        {family.members.map((member, index) => <Fact key={index} label={pick("relations", member.relation) ?? ""} value={`${member.name}${member.birthDate ? ` · ${day(member.birthDate)}` : ""}`} />)}
+        {family.members.map((member, index) => <Fact key={index} label={pick("relations", member.relation) ?? ""} value={`${member.name}${member.birthDate ? ` · ${fullDay(member.birthDate)}` : ""}`} />)}
       </View>
       <View style={styles.card}>
         <Text style={styles.section}>{t("kabinet.dossier.sectionEducation")}</Text>
@@ -197,7 +208,7 @@ function MeBody({ words }: { words: Words }) {
       <View style={styles.card}>
         <Text style={styles.section}>{t("kabinet.dossier.sectionContract")}</Text>
         <Fact label={t("kabinet.dossier.contractNumber")} value={contract.number} />
-        <Fact label={t("kabinet.dossier.signedOn")} value={contract.signedOn ? day(contract.signedOn) : null} />
+        <Fact label={t("kabinet.dossier.signedOn")} value={contract.signedOn ? fullDay(contract.signedOn) : null} />
         <Fact label={t("kabinet.dossier.term")} value={pick("terms", contract.term)} />
         <Fact label={t("kabinet.dossier.regime")} value={pick("regimes", contract.regime)} />
       </View>
@@ -568,8 +579,10 @@ function NewsBody({ words }: { words: Words }) {
 }
 
 /** One section of «Kabinetim», opened from its tile on Time's first screen. */
-export default function KabinetSectionScreen({ route }: { route: { params?: { section?: KabinetSection } } }) {
-  const words = useKabinetWords(), top = useHeaderTop()
+export default function KabinetSectionScreen({ route }: { route: { params?: { section?: KabinetSection; topic?: FileTopic } } }) {
+  const words = useKabinetWords(), top = useHeaderTop(), page = useRef<ScrollView>(null)
+  // The next question starts at its first line, not where the last one was left.
+  const toTop = useCallback(() => page.current?.scrollTo?.({ y: 0, animated: false }), [])
   const navigation = useNavigation()
   const section: KabinetSection = route.params?.section && route.params.section in TITLES ? route.params.section : "sign"
   return <View style={timeStyles.screen}>
@@ -580,9 +593,10 @@ export default function KabinetSectionScreen({ route }: { route: { params?: { se
       </Pressable>
       <Text accessibilityRole="header" testID="kabinet-section-title" style={timeStyles.title}>{words.t(TITLES[section])}</Text>
     </View>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[timeStyles.content, styles.bottom]}>
+    <ScrollView ref={page} keyboardShouldPersistTaps="handled" contentContainerStyle={[timeStyles.content, styles.bottom]}>
       {section === "sign" || section === "docs" ? <DocumentsBody words={words} mine={section === "docs"} />
         : section === "me" ? <MeBody words={words} />
+        : section === "file" ? <KabinetFileBody words={words} topic={route.params?.topic} toTop={toTop} onClose={() => navigation.goBack()} refusal={failure => refusalText(words, failure)} />
           : section === "tabel" ? <TabelBody words={words} /> : section === "pay" ? <PayBody words={words} /> : section === "certificates" ? <CertificatesBody words={words} />
             : section === "leave" ? <LeaveBody words={words} />
               : section === "colleagues" ? <ColleaguesBody words={words} />

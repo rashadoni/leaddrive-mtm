@@ -21,6 +21,8 @@ describe("Time notification taps", () => {
     expect(timeRouteForPushTarget("OwnKabinet/pay")).toBe("OwnKabinet")
     expect(kabinetSectionForPushTarget("OwnKabinet/pay")).toBe("pay")
     expect(kabinetSectionForPushTarget("OwnKabinet/certificates")).toBe("certificates")
+    // HR ask about the person's own file: the question itself, not the page about the file.
+    expect(kabinetSectionForPushTarget("OwnKabinet/me")).toBe("file")
     // A section this version does not know opens the wall, which names what is new.
     expect(timeRouteForPushTarget("OwnKabinet/bonus")).toBe("OwnKabinet")
     for (const target of ["OwnKabinet", "OwnKabinet/bonus", "OwnKabinet/pay/x", "AttendanceRequests/pay", "pay", "", null, 7])

@@ -32,9 +32,9 @@ describe("every visit camera is given the context", () => {
     for (const camera of own) expect(camera.props).toContain("watermark={visitPhotoWatermark(")
   })
 
-  it("leaves out only the document camera, which must not record a place", () => {
+  it("leaves out only the document cameras, which must not record a place", () => {
     const without = cameras.filter((camera) => !camera.props.includes("watermark=")).map((camera) => camera.file)
-    expect(without).toEqual(["AttendanceRequestsScreen.tsx"])
+    expect(without.sort()).toEqual(["AttendanceRequestsScreen.tsx", "KabinetFileBody.tsx"])
   })
 })
 

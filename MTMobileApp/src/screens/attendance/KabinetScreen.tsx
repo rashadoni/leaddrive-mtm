@@ -24,11 +24,13 @@ import { themed } from "../../theme/fieldTheme"
 export function useKabinetWords() {
   const { t, i18n } = useTranslation()
   const day = useCallback((value: string) => formatLocalizedDate(`${value}T12:00:00.000Z`, i18n.language, { day: "numeric", month: "long", timeZone: "UTC" }), [i18n.language])
+  /** A birthday, a document's last day, the day a contract was signed: without its year such a date says nothing. */
+  const fullDay = useCallback((value: string) => formatLocalizedDate(`${value}T12:00:00.000Z`, i18n.language, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }), [i18n.language])
   const say = useCallback((words: KabinetWords) => {
     const values = Object.fromEntries(Object.entries(words.values ?? {}).map(([name, value]) => [name, typeof value !== "string" ? value : name === "date" ? day(value) : name === "month" ? monthTitle(value, i18n.language) : value]))
     return String(t(words.key, values))
   }, [t, day, i18n.language])
-  return { t, say, day, language: i18n.language }
+  return { t, say, day, fullDay, language: i18n.language }
 }
 
 /**

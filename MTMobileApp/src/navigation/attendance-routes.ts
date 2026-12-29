@@ -12,6 +12,6 @@ export type OwnAttendanceParamList = {
 export type KabinetParamList = {
   OwnWorkday: undefined
   OwnRequests: OwnAttendanceParamList["OwnRequests"]
-  KabinetSection: { section: import('../services/kabinet').KabinetSection }
+  KabinetSection: { section: import('../services/kabinet').KabinetSection; /** Of «file»: what the person reports themselves. */ topic?: import('../services/kabinet-file').FileTopic }
   Main: { screen: "OwnRequests" | "OwnWorkday" } | undefined
 }
