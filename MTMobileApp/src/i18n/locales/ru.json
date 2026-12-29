@@ -490,6 +490,7 @@
     "typeDoctor": "Врач",
     "typePharmacist": "Фармацевт",
     "typeOther": "Контакт",
+    "waiting": "На проверке",
     "detailInfo": "Контактная информация",
     "detailWorkplaces": "Места работы",
     "detailNoWorkplaces": "Мест работы нет",

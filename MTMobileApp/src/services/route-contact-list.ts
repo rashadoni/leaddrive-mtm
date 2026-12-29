@@ -7,6 +7,8 @@ export interface RouteContactListItem {
   category?: string
   phone?: string
   workplace?: string
+  /** Added by an agent and not yet checked by a manager (CRM 2026-12-29): visited all the same. */
+  waiting?: boolean
 }
 
 function optionalString(value: unknown): string | undefined {
@@ -30,5 +32,6 @@ export function toRouteContactListItem(raw: any): RouteContactListItem {
     category: optionalString(raw?.category),
     workplace: optionalString(workplace?.name),
     phone: optionalString(workplace?.phone),
+    waiting: raw?.waiting === true,
   }
 }

@@ -11,7 +11,19 @@ describe("mobile new doctor request", () => {
       expect(screen).toContain(field)
     }
     expect(screen).toContain("submitDoctorCreateRequest")
-    expect(screen).toContain("только после одобрения")
+  })
+
+  // Zeytun via the owner, 2026-12-29: the doctor works from the moment he is sent; the manager checks him later.
+  it("tells the agent the doctor is in his list at once, and asks first whether he is a doctor of the base", () => {
+    expect(screen).toContain("Врач сразу появится в вашем списке")
+    expect(screen).toContain("Həkim dərhal siyahınıza düşəcək")
+    expect(screen).toContain("doctor.waiting === false ? copy.workingExisting : copy.working")
+    expect(screen).toContain("if (similar === null && !existingContactId) {")
+    expect(screen).toContain("onPress={() => void submit(doctor.id)}")
+    expect(screen).toContain("...(existingContactId ? { existingContactId } : {}),")
+    expect(api).toContain('this.request("/mobile/route-field/contact-create-requests/similar"')
+    // Another name is another question.
+    expect(screen).toContain('if (key === "displayName" || key === "phone" || key === "specialtyName") setSimilar(null)')
   })
 
   // Owner 2026-12-02: the clinic was free text, hence «7 pol» / «7 Pol» / «7 Nömrəli».

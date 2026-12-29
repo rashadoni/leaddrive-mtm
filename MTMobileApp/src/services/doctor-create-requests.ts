@@ -52,7 +52,7 @@ export function toDoctorCreateRequestItem(raw: any): DoctorCreateRequestItem | n
 export const DOCTOR_REQUEST_COPY = {
   ru: {
     title: "Мои заявки на врачей",
-    SUBMITTED: "Ждёт менеджера",
+    SUBMITTED: "В работе · проверит менеджер",
     IN_REVIEW: "На проверке",
     NEEDS_INFO: "Нужны уточнения",
     APPROVED: "Одобрена",
@@ -61,7 +61,7 @@ export const DOCTOR_REQUEST_COPY = {
   },
   az: {
     title: "Həkim üçün sorğularım",
-    SUBMITTED: "Menecer gözləyir",
+    SUBMITTED: "İşdədir · menecer yoxlayacaq",
     IN_REVIEW: "Yoxlanılır",
     NEEDS_INFO: "Dəqiqləşdirmə lazımdır",
     APPROVED: "Təsdiqlənib",
@@ -70,7 +70,7 @@ export const DOCTOR_REQUEST_COPY = {
   },
   en: {
     title: "My doctor requests",
-    SUBMITTED: "Waiting for the manager",
+    SUBMITTED: "In your list · manager will check",
     IN_REVIEW: "Under review",
     NEEDS_INFO: "More detail needed",
     APPROVED: "Approved",

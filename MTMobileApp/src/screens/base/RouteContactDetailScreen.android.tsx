@@ -58,6 +58,7 @@ const COPY = {
     noContacts: "Контактные данные не указаны.",
     phone: "Позвонить",
     specialty: "Специальность",
+    waiting: "Врач на проверке у менеджера — к нему уже можно ходить.",
     type: "Тип",
     category: "Категория",
     status: "Статус",
@@ -91,6 +92,7 @@ const COPY = {
     noContacts: "Əlaqə məlumatı göstərilməyib.",
     phone: "Zəng et",
     specialty: "İxtisas",
+    waiting: "Həkim menecerin yoxlamasındadır — ona artıq vizit edə bilərsiniz.",
     type: "Növ",
     category: "Kateqoriya",
     status: "Status",
@@ -124,6 +126,7 @@ const COPY = {
     noContacts: "No contact details are provided.",
     phone: "Call",
     specialty: "Specialty",
+    waiting: "The manager is checking this doctor — you can visit him already.",
     type: "Type",
     category: "Category",
     status: "Status",
@@ -257,6 +260,12 @@ export default function RouteContactDetailScreen() {
         <Text style={styles.eyebrow}>{copy.eyebrow}</Text>
         <Text style={styles.title} numberOfLines={2}>{detail?.name || name || "—"}</Text>
         {detail?.specialty ? <Text style={styles.subtitle}>{detail.specialty}</Text> : null}
+        {detail?.waiting ? (
+          <View style={styles.waiting} testID="route-contact-waiting">
+            <Icon name="time-outline" size={16} color={fieldTheme.color.amber} />
+            <Text style={styles.waitingText}>{copy.waiting}</Text>
+          </View>
+        ) : null}
       </View>
 
       {loading ? (
@@ -405,6 +414,8 @@ const styles = themed(() => StyleSheet.create({
   eyebrow: { color: fieldTheme.color.primary, fontSize: 11, fontWeight: "700", letterSpacing: 0.8, marginTop: fieldTheme.space.lg },
   title: { color: fieldTheme.color.ink, fontSize: 25, lineHeight: 31, fontWeight: "700", marginTop: 5 },
   subtitle: { color: fieldTheme.color.inkMuted, fontSize: 14, lineHeight: 20, marginTop: 4 },
+  waiting: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 },
+  waitingText: { flex: 1, color: fieldTheme.color.ink, fontSize: 13, lineHeight: 18, fontWeight: "700" },
   centerState: { flex: 1, alignItems: "center", justifyContent: "center", gap: fieldTheme.space.sm, paddingHorizontal: fieldTheme.space.xl },
   stateTitle: { color: fieldTheme.color.ink, fontSize: 18, fontWeight: "700", textAlign: "center", marginTop: fieldTheme.space.sm },
   stateBody: { color: fieldTheme.color.inkMuted, fontSize: 14, lineHeight: 20, textAlign: "center" },

@@ -490,6 +490,7 @@
     "typeDoctor": "Doctor",
     "typePharmacist": "Pharmacist",
     "typeOther": "Contact",
+    "waiting": "Being checked",
     "detailInfo": "Contact info",
     "detailWorkplaces": "Workplaces",
     "detailNoWorkplaces": "No workplaces linked",
