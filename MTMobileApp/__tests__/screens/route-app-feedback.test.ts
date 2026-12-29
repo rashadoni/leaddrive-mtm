@@ -68,8 +68,9 @@ describe("route screen speaks through the app's own feedback layer", () => {
     // (2026-10-18, Google Play), worded from the screen's ROUTE_COPY; and the
     // note from the last visit at check-in (Zeytun 2026-11-13), whose sheet is
     // built by previousNoteBeforeVisit — checked against the same rules below;
-    // and «is the doctor here today?» at his other clinic (2026-11-13).
-    expect(askCalls).toHaveLength(10)
+    // and «is the doctor here today?» at his other clinic (2026-11-13); and «Müştəri
+    // buradadır» on a stop without coordinates (Zeytun 2026-12-29).
+    expect(askCalls).toHaveLength(11)
     const reminder = askCalls.filter((call) => call.startsWith("({ ...reminder"))
     expect(reminder).toHaveLength(1)
     const builder = fs.readFileSync(path.resolve(__dirname, "../../src/services/previous-visit-note.ts"), "utf8")
@@ -95,6 +96,16 @@ describe("route screen speaks through the app's own feedback layer", () => {
     expect(guard).toContain('{ text: t("visit.reportToManager"), value: true }')
     expect(guard).toContain("dismissValue: false")
     expect(between("if (report) {", "return", guard)).toContain("Share.share({")
+  })
+
+  // Zeytun 2026-12-29: «Artıq buradayam» on a clinic without a pin offered only «Rəhbərə bildir».
+  it("lets an agent who may say where the customer is show it on the map, as the visit screen does", () => {
+    const guard = between("if (!hasUsableCoordinates(point.customer) && !waitingFix) {", "setMutating(true)", checkIn)
+    const fix = between('if (agentMay(useBootstrapStore.getState().data?.policies, "customerLocationRequest")) {', "const report = await ask({", guard)
+    expect(fix).toContain('message: t("visit.noCoordinatesFixBody", { name: point.customer.name }),')
+    expect(fix).toContain('{ text: t("visit.customerIsHere"), value: true }')
+    expect(fix).toContain('navigation.navigate("OrganizationLocationFix", {')
+    expect(fix).toContain("return")
   })
 
   it("waits on the location sheet and then ends the attempt", () => {
