@@ -58,7 +58,7 @@ import { runMobileSync } from "../../services/sync-engine"
 import { conflictOutboxOperations } from "../../services/outbox"
 import { useAuthStore } from "../../store/auth"
 import { useBootstrapStore } from "../../store/bootstrap"
-import { agentMayCheckInOutsideZone } from "../../lib/agent-permissions"
+import { agentMay, agentMayCheckInOutsideZone } from "../../lib/agent-permissions"
 import { waitingLocationFixFor } from "../../store/location-fixes"
 import { locationFixCoversCheckIn } from "../base/organization-location-fix-model"
 import { checkInRadiusMeters, FALLBACK_CHECK_IN_RADIUS_METERS } from "../../lib/check-in-radius"
@@ -2025,6 +2025,29 @@ export default function RouteScreen() {
     if (!hasUsableCoordinates(point.customer) && !waitingFix) {
       // Owner decision 2 (audit 2026-09-05): no coordinates, no check-in. The
       // server would answer NO_COORDINATES; say it here, before GPS.
+      // Standing at the door, the agent can say where the customer is himself, as
+      // the visit screen lets him (Zeytun 2026-12-29: «Artıq buradayam» on a clinic
+      // without a pin left only «Rəhbərə bildir», and the agent stood there). Once
+      // the place is sent, the waiting fix above lets this check-in through.
+      if (agentMay(useBootstrapStore.getState().data?.policies, "customerLocationRequest")) {
+        const fix = await ask({
+          title: t("route.noCoordinatesTitle"),
+          message: t("visit.noCoordinatesFixBody", { name: point.customer.name }),
+          tone: "warning",
+          buttons: [
+            { text: t("common.cancel"), value: false, style: "cancel" },
+            { text: t("visit.customerIsHere"), value: true },
+          ],
+          dismissValue: false,
+        })
+        if (fix) {
+          navigation.navigate("OrganizationLocationFix", {
+            id: point.customer.id,
+            name: point.customer.name,
+          })
+        }
+        return
+      }
       const report = await ask({
         title: t("route.noCoordinatesTitle"),
         message: t("route.noCoordinatesBody", { name: point.customer.name }),
