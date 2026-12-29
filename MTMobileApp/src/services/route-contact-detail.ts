@@ -32,6 +32,8 @@ export interface RouteContactDetail {
   type?: string
   category?: string
   status?: string
+  /** Added by an agent and not yet checked by a manager (CRM 2026-12-29). */
+  waiting?: boolean
   workplaces: RouteContactWorkplace[]
 }
 
@@ -53,6 +55,7 @@ export function toRouteContactDetail(raw: any): RouteContactDetail {
     type: optionalString(raw?.type),
     category: optionalString(raw?.category),
     status: optionalString(raw?.status),
+    waiting: raw?.waiting === true,
     workplaces: workplaces.map((workplace: any): RouteContactWorkplace => ({
       id: String(workplace?.id ?? ""),
       customerId: optionalString(workplace?.customerId),

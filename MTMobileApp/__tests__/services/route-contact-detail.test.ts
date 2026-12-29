@@ -35,6 +35,8 @@ describe("Route Field contact projection", () => {
       type: "DOCTOR",
       category: "A",
       status: "ACTIVE",
+      // Only the server's own word marks a doctor still being checked (CRM 2026-12-29).
+      waiting: false,
       workplaces: [{
         id: "workplace-1",
         name: "Clinic A",

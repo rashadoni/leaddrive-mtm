@@ -1324,6 +1324,14 @@ class ApiClient {
     return this.request(`/mobile/route-field/contact-create-requests?limit=${encodeURIComponent(String(limit))}`, { signal }, 20_000, 2)
   }
 
+  /** «Bu həkim deyil?» (CRM 2026-12-29): the doctors of the base like the one about to be asked for. */
+  async findSimilarDoctors(data: { displayName: string; specialtyName?: string | null; phone?: string | null }) {
+    return this.request("/mobile/route-field/contact-create-requests/similar", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }, 15_000, 1)
+  }
+
   async submitDoctorCreateRequest(data: {
     idempotencyKey: string
     displayName: string
@@ -1339,6 +1347,8 @@ class ApiClient {
     /** Where the agent's phone stood when he sent it — for the manager. */
     requesterLatitude?: number
     requesterLongitude?: number
+    /** «Bu odur»: the doctor of the base the agent says this is. */
+    existingContactId?: string
   }) {
     return this.request("/mobile/route-field/contact-create-requests", {
       method: "POST",

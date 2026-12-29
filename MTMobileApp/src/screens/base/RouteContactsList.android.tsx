@@ -390,6 +390,12 @@ export default function RouteContactsList({ header }: { header?: React.ReactNode
                   <View style={styles.nameCopy}>
                     <Text style={styles.cardName} numberOfLines={2}>{item.name}</Text>
                     <Text style={styles.cardSub} numberOfLines={1}>{item.specialty || typeLabel}</Text>
+                    {item.waiting ? (
+                      <View style={styles.waitingRow} testID={`route-contact-waiting-${item.id}`}>
+                        <View style={styles.waitingDot} />
+                        <Text style={styles.waitingText}>{t("contacts.waiting")}</Text>
+                      </View>
+                    ) : null}
                   </View>
                   {item.category ? <View style={[styles.categoryBadge, { backgroundColor: category.soft }]}><Text style={[styles.categoryText, { color: category.strong }]}>{item.category}</Text></View> : null}
                 </View>
@@ -409,6 +415,9 @@ const styles = themed(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: fieldTheme.color.canvas },
   topArea: { width: "100%", maxWidth: 1100, alignSelf: "center", paddingHorizontal: fieldTheme.space.lg, paddingTop: fieldTheme.space.lg, gap: fieldTheme.space.md },
   requestsInList: { marginBottom: fieldTheme.space.md },
+  waitingRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3 },
+  waitingDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: fieldTheme.color.amber },
+  waitingText: { color: fieldTheme.color.inkMuted, fontSize: 12, lineHeight: 16, fontWeight: "800" },
   requestsCard: { borderWidth: 1, borderColor: fieldTheme.color.border, borderRadius: fieldTheme.radius.md, backgroundColor: fieldTheme.color.surface, paddingHorizontal: fieldTheme.space.md, paddingVertical: fieldTheme.space.sm, gap: fieldTheme.space.xs },
   requestsTitle: { color: fieldTheme.color.inkMuted, fontSize: 11, lineHeight: 15, fontWeight: "900", letterSpacing: 0.4 },
   requestRow: { flexDirection: "row", alignItems: "center", gap: fieldTheme.space.sm, paddingVertical: fieldTheme.space.xs },

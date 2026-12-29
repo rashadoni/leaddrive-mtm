@@ -32,6 +32,7 @@ import type { LocationFixReading } from "./organization-location-fix-model"
 import WorkplacePlacePicker from "../../components/WorkplacePlacePicker"
 import { useBootstrapStore } from "../../store/bootstrap"
 import { listedSpecialty, specialtySuggestions } from "../../services/doctor-specialty"
+import { similarDoctors, type SimilarDoctor } from "../../services/similar-doctors"
 import { fieldTheme, themed } from "../../theme/fieldTheme"
 import HowToButton from "../../components/how-to/HowToButton"
 import { isTabletWidth } from "../../theme/layoutBreakpoints"
@@ -39,7 +40,7 @@ import { isTabletWidth } from "../../theme/layoutBreakpoints"
 const COPY = {
   ru: {
     title: "Новый врач",
-    hint: "После проверки дублей заявка уйдёт менеджеру. Врач появится в приложении только после одобрения.",
+    hint: "Врач сразу появится в вашем списке, и к нему можно ходить. Менеджер проверит его позже.",
     name: "Имя и фамилия *",
     specialty: "Специальность",
     specialtySearch: "Начните вводить: Тер…",
@@ -48,24 +49,36 @@ const COPY = {
     phone: "Телефон",
     where: "Где работает *",
     notes: "Заметки",
-    submit: "Отправить менеджеру",
+    submit: "Добавить врача",
     required: "Укажите имя и фамилию врача.",
     invalidPlace: "Эта клиника вам недоступна. Выберите другую или укажите новое место.",
     keyReused: "Похоже, заявка уже ушла. Проверьте «Мои заявки на врачей», прежде чем отправлять снова.",
-    success: "Заявка отправлена",
+    success: "Врач добавлен",
     successBody: "Менеджер проверит возможные дубли и подтвердит добавление врача.",
     duplicate: "Найдены возможные дубли: {{count}}. Менеджер увидит их при проверке.",
+    working: "Врач уже в вашем списке — к нему можно идти. Менеджер проверит его позже.",
+    workingExisting: "Врач уже в вашем списке — к нему можно идти. Менеджер подтвердит позже.",
+    similarTitle: "Это не он?",
+    similarBody: "В базе уже есть похожие врачи. Если это один из них, выберите его — второй карточки не будет.",
+    thisOne: "Это он",
+    mine: "Уже в вашем списке",
+    worksAt: "Работает",
+    notThem: "Нет, это новый врач",
     failed: "Не удалось отправить заявку.",
     disabled: "Ваша организация отключила заявки на новых врачей. Обратитесь к руководителю.",
     back: "Назад",
   },
   az: {
     title: "Yeni həkim",
-    hint: "Dubl yoxlamasından sonra sorğu menecerə gedəcək. Həkim yalnız təsdiqdən sonra tətbiqdə görünəcək.",
+    hint: "Həkim dərhal siyahınıza düşəcək və ona vizit edə bilərsiniz. Menecer onu sonra yoxlayacaq.",
     name: "Ad və soyad *", specialty: "İxtisas", phone: "Telefon",
     specialtySearch: "Yazmağa başlayın: Ter…", specialtyMore: "və daha {{count}} — dəqiqləşdirin",
     specialtyNotListed: "Bu ixtisas şirkətin siyahısında yoxdur — siyahıdan seçin, ya da menecer dəqiqləşdirəcək.", where: "Harada işləyir *", notes: "Qeydlər",
-    submit: "Menecerə göndər", required: "Həkimin adını və soyadını göstərin.", success: "Sorğu göndərildi",
+    submit: "Həkimi əlavə et", required: "Həkimin adını və soyadını göstərin.", success: "Həkim əlavə olundu",
+    working: "Həkim artıq siyahınızdadır — ona gedə bilərsiniz. Menecer onu sonra yoxlayacaq.",
+    workingExisting: "Həkim artıq siyahınızdadır — ona gedə bilərsiniz. Menecer sonra təsdiqləyəcək.",
+    similarTitle: "Bu həkim deyil?", similarBody: "Bazada oxşar həkimlər var. Bunlardan biridirsə, onu seçin — ikinci kart yaranmayacaq.",
+    thisOne: "Bu odur", mine: "Artıq siyahınızdadır", worksAt: "İşləyir", notThem: "Yox, yeni həkimdir",
     invalidPlace: "Bu klinika sizə əlçatan deyil. Başqasını seçin və ya yeni yer göstərin.",
     keyReused: "Deyəsən, sorğu artıq gedib. Yenidən göndərməzdən əvvəl «Həkim üçün sorğularım»a baxın.",
     successBody: "Menecer mümkün dubları yoxlayacaq və həkimin əlavə edilməsini təsdiqləyəcək.",
@@ -74,11 +87,15 @@ const COPY = {
   },
   en: {
     title: "New doctor",
-    hint: "After duplicate checking, the request goes to the manager. The doctor appears in the app only after approval.",
+    hint: "The doctor appears in your list at once and you can visit him. The manager checks him later.",
     name: "Full name *", specialty: "Specialty", phone: "Phone",
     specialtySearch: "Start typing: Ther…", specialtyMore: "and {{count}} more — keep typing",
     specialtyNotListed: "This specialty is not on the company's list — pick one from the list, or the manager will check.", where: "Where the doctor works *", notes: "Notes",
-    submit: "Send to manager", required: "Enter the doctor's full name.", success: "Request sent",
+    submit: "Add the doctor", required: "Enter the doctor's full name.", success: "Doctor added",
+    working: "The doctor is in your list already — you can go to him. The manager checks him later.",
+    workingExisting: "The doctor is in your list already — you can go to him. The manager approves later.",
+    similarTitle: "Isn't it this doctor?", similarBody: "The base already has similar doctors. If it is one of them, pick him — no second card is made.",
+    thisOne: "It is him", mine: "Already in your list", worksAt: "Works at", notThem: "No, a new doctor",
     invalidPlace: "This clinic is not available to you. Pick another one or name a new place.",
     keyReused: "The request seems to have gone already. Check «My doctor requests» before sending again.",
     successBody: "The manager will review possible duplicates and approve the new doctor.",
@@ -180,6 +197,9 @@ export default function DoctorCreateRequestScreen() {
   // The company's specialties (bootstrap); none from an older server — free text as before.
   const specialtyList = useBootstrapStore((state) => state.data?.policies?.contactSpecialties) ?? []
   const [error, setError] = useState("")
+  // «Bu həkim deyil?» (CRM 2026-12-29): the doctor works from the moment he is sent, so a doctor
+  // the base already has is shown first. `null` — not asked yet for what is typed now.
+  const [similar, setSimilar] = useState<SimilarDoctor[] | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -187,8 +207,12 @@ export default function DoctorCreateRequestScreen() {
     return () => { alive = false }
   }, [])
 
-  const set = (key: keyof typeof form) => (value: string) => setForm((current) => ({ ...current, [key]: value }))
-  const submit = async () => {
+  const set = (key: keyof typeof form) => (value: string) => {
+    setForm((current) => ({ ...current, [key]: value }))
+    // Another name or number is another question.
+    if (key === "displayName" || key === "phone" || key === "specialtyName") setSimilar(null)
+  }
+  const submit = async (existingContactId?: string) => {
     if (form.displayName.trim().length < 2) {
       setError(copy.required)
       return
@@ -201,6 +225,15 @@ export default function DoctorCreateRequestScreen() {
     }
     setSaving(true)
     setError("")
+    if (similar === null && !existingContactId) {
+      const found = await askSimilar()
+      if (found.length > 0) {
+        setSimilar(found)
+        setSaving(false)
+        return
+      }
+      setSimilar([])
+    }
     if (sentRequester.current === undefined) {
       sentRequester.current = requesterPointOf(latestReading(place.option === "here" ? place.herePoint : null, rough), now)
     }
@@ -213,12 +246,15 @@ export default function DoctorCreateRequestScreen() {
         phone: form.phone.trim() || null,
         ...doctorPlaceFields(place, sentRequester.current),
         notes: form.notes.trim() || null,
+        ...(existingContactId ? { existingContactId } : {}),
       })
       if (!response?.success) throw new Error(response?.error || copy.failed)
       const count = Array.isArray(response.data?.duplicateCandidates) ? response.data.duplicateCandidates.length : 0
+      // A server that writes the doctor at once says so (`doctor`); an older one still waits for approval.
+      const doctor = response.data?.doctor
       await ask({
         title: copy.success,
-        message: count ? copy.duplicate.replace("{{count}}", String(count)) : copy.successBody,
+        message: doctor ? (doctor.waiting === false ? copy.workingExisting : copy.working) : count ? copy.duplicate.replace("{{count}}", String(count)) : copy.successBody,
         tone: "success",
         buttons: [{ text: "OK", value: true }],
         dismissValue: true,
@@ -245,6 +281,20 @@ export default function DoctorCreateRequestScreen() {
       setError(isAgentPermissionDisabled(submitError) ? copy.disabled : technical ? copy.failed : message)
     } finally {
       setSaving(false)
+    }
+  }
+
+  /** Asked once before sending; a failure (offline, an older server) never stops the doctor being added. */
+  const askSimilar = async (): Promise<SimilarDoctor[]> => {
+    try {
+      const response = await api.findSimilarDoctors({
+        displayName: form.displayName.trim(),
+        specialtyName: listedSpecialty(specialtyList, form.specialtyName) ?? (form.specialtyName.trim() || null),
+        phone: form.phone.trim() || null,
+      })
+      return similarDoctors(response?.data?.doctors)
+    } catch {
+      return []
     }
   }
 
@@ -283,10 +333,33 @@ export default function DoctorCreateRequestScreen() {
             <WorkplacePlacePicker choice={place} onChange={setPlace} rough={rough} />
           </View>
           <Field label={copy.notes} value={form.notes} onChangeText={set("notes")} multiline />
+          {similar && similar.length > 0 ? (
+            <View style={styles.similar} testID="doctor-create-similar" accessibilityLiveRegion="polite">
+              <Text style={styles.similarTitle}>{copy.similarTitle}</Text>
+              <Text style={styles.muted}>{copy.similarBody}</Text>
+              {similar.map((doctor) => (
+                <View key={doctor.id} style={styles.similarRow}>
+                  <View style={styles.similarCopy}>
+                    <Text style={styles.similarName}>{doctor.displayName}</Text>
+                    {doctor.specialtyName ? <Text style={styles.muted}>{doctor.specialtyName}</Text> : null}
+                    {doctor.clinics.length ? <Text style={styles.muted}>{copy.worksAt}: {doctor.clinics.join(", ")}</Text> : null}
+                  </View>
+                  {doctor.mine ? (
+                    <Text style={styles.similarMine}>{copy.mine}</Text>
+                  ) : (
+                    <Pressable accessibilityRole="button" disabled={saving} onPress={() => void submit(doctor.id)} style={({ pressed }) => [styles.similarPick, pressed && styles.pressed]} testID={`doctor-create-similar-pick-${doctor.id}`}>
+                      <Icon name="checkmark" size={18} color={fieldTheme.color.primaryStrong} />
+                      <Text style={styles.similarPickText}>{copy.thisOne}</Text>
+                    </Pressable>
+                  )}
+                </View>
+              ))}
+            </View>
+          ) : null}
           {error ? <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
           <Pressable accessibilityRole="button" disabled={saving} onPress={() => void submit()} style={({ pressed }) => [styles.submit, pressed && styles.pressed, saving && styles.disabled]}>
             {saving ? <ActivityIndicator color={fieldTheme.color.onColor} /> : <Icon name="send-outline" size={20} color={fieldTheme.color.onColor} />}
-            <Text style={styles.submitText}>{copy.submit}</Text>
+            <Text style={styles.submitText}>{similar && similar.length > 0 ? copy.notThem : copy.submit}</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -322,4 +395,12 @@ const styles = themed(() => StyleSheet.create({
   submitText: { color: fieldTheme.color.onColor, fontSize: 15, fontWeight: "900" },
   pressed: { opacity: 0.82 },
   disabled: { opacity: 0.6 },
+  similar: { gap: 10, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: fieldTheme.color.amber, backgroundColor: fieldTheme.color.amberSoft },
+  similarTitle: { color: fieldTheme.color.ink, fontSize: 16, fontWeight: "900" },
+  similarRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: fieldTheme.color.border },
+  similarCopy: { flex: 1, minWidth: 0, gap: 2 },
+  similarName: { color: fieldTheme.color.ink, fontSize: 15, fontWeight: "800" },
+  similarMine: { color: fieldTheme.color.inkMuted, fontSize: 13, fontWeight: "800", maxWidth: 130, textAlign: "right" },
+  similarPick: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: fieldTheme.color.primary, backgroundColor: fieldTheme.color.surface },
+  similarPickText: { color: fieldTheme.color.primaryStrong, fontSize: 14, fontWeight: "900" },
 }))
