@@ -271,7 +271,9 @@ def doctor():
         keep("ok", ok)
         tap(ok)
     time.sleep(4)
-    row = says(DOCTOR_NAME.split()[-1])(film.dump()) or film.scroll_to(says(DOCTOR_NAME.split()[-1]), 10, 1440)
+    # The doctor's own row (marked «Yoxlanılır»), not the request above the list that names him too.
+    waiting = lambda seen: next((n for n in seen if "route-contact-waiting-" in n.get("resource-id", "")), None)
+    film.scroll_to(waiting, 12, 1300)
     look("in-list", wait=2)
 
 
