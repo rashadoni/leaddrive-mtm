@@ -1326,10 +1326,11 @@ class ApiClient {
 
   /** «Bu həkim deyil?» (CRM 2026-12-29): the doctors of the base like the one about to be asked for. */
   async findSimilarDoctors(data: { displayName: string; specialtyName?: string | null; phone?: string | null }) {
+    // v2, like the request itself: 3.18.0 passed 1 here and asked /api/v1, where the CRM answered 404 until it added that path too.
     return this.request("/mobile/route-field/contact-create-requests/similar", {
       method: "POST",
       body: JSON.stringify(data),
-    }, 15_000, 1)
+    }, 15_000, 2)
   }
 
   async submitDoctorCreateRequest(data: {
