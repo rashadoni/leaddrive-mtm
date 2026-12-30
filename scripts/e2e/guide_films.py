@@ -28,6 +28,7 @@ CLINIC = (49.8676, 40.4097)
 NO_PIN = (49.8462, 40.3781)
 WANTED = os.environ.get("E2E_FILMS") or "visit"
 PLAN_DAY = os.environ.get("E2E_PLAN_DAY") or "24 dekabr"
+DOCTOR_NAME = os.environ.get("E2E_DOCTOR_NAME") or "Samir Nuriyev"
 STEPS = []
 now = ""
 
@@ -245,17 +246,33 @@ def moved():
 
 
 def doctor():
+    """3.18.0 (CRM 2026-12-29): the doctor goes into the agent's list at once, marked «Yoxlanılır»;
+    a doctor of the base with the same name is shown first («Bu həkim deyil?»). The film company
+    has a Samir Nuriyev, a cardiologist nobody visits, so the question comes up; the agent's is a
+    therapist — another man. (`input text` types no Azerbaijani letters: the name is plain Latin.)"""
     people()
     press("add", says("Həkim əlavə et"))
     look("form", says("Ad və soyad"), 60)
-    write("name", lambda seen: next((n for n in seen if n.get("class") == "android.widget.EditText"), None), "Samir Nuriyev")
+    write("name", lambda seen: next((n for n in seen if n.get("class") == "android.widget.EditText"), None), DOCTOR_NAME)
     write("specialty", the("doctor-create-specialty"), "Ter", scroll=4)
     press("specialty-pick", says("Terapevt"), scroll=3)
     press("from-list", says("Siyahıdan seç"), scroll=6)
     write("search", the("workplace-place-search"), "Bahar", scroll=5)
     press("pick", says("Bahar Klinikası"), scroll=4)
-    press("send", says("Menecerə göndər"), scroll=8, floor=1560)
-    look("sent", says("Sorğu göndərildi"), 60)
+    press("send", says("Həkimi əlavə et", 900), scroll=8, floor=1560)
+    film.until("doctor: the question", any_of(the("doctor-create-similar"), says("Həkim əlavə olundu")), 60)
+    if the("doctor-create-similar")(film.dump()):
+        film.scroll_to(the("doctor-create-similar"), 6, 1560)
+        look("similar", wait=2)
+        press("not-them", says("Yox, yeni həkimdir"), scroll=6, floor=1560)
+    look("added", says("Həkim əlavə olundu"), 60)
+    ok = any_of(says("OK", 500), says("Bağla", 500))(film.dump())
+    if ok:
+        keep("ok", ok)
+        tap(ok)
+    time.sleep(4)
+    row = says(DOCTOR_NAME.split()[-1])(film.dump()) or film.scroll_to(says(DOCTOR_NAME.split()[-1]), 10, 1440)
+    look("in-list", wait=2)
 
 
 def plan():
