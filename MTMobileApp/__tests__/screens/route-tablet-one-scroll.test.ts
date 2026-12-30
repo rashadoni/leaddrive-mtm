@@ -12,7 +12,7 @@ const tablet = source.slice(source.indexOf("  if (tablet) {"), source.indexOf("<
 
 describe("route screen on a tablet scrolls as one page", () => {
   it("has one scroll container and no list scrolling inside a pane", () => {
-    expect(tablet.match(/<ScrollView\b/g)).toHaveLength(1)
+    expect(tablet.match(/<(?:Animated\.)?ScrollView\b/g)).toHaveLength(1)
     expect(tablet).not.toContain("<FlatList")
     // The tablet pane still maps the stops itself; the second parameter is
     // the stop's position, which the road line needs to know whether the
@@ -28,5 +28,16 @@ describe("route screen on a tablet scrolls as one page", () => {
     const body = source.slice(source.indexOf("\n  tabletBody: {"), source.indexOf("},", source.indexOf("\n  tabletBody: {")))
     expect(body).not.toContain("flex: 1")
     expect(body).toContain('alignItems: "flex-start"')
+  })
+
+  // Zeytun, 2026-12-30: down the list at the twelfth doctor, «Artıq buradayam»
+  // was back at the top. The card follows the page in its own column.
+  it("moves the chosen stop's card with the page", () => {
+    expect(tablet).toContain("onScroll={onPageScroll}")
+    expect(tablet).toContain("transform: [{ translateY: paneTranslate }]")
+    expect(source).toContain('Animated.event([{ nativeEvent: { contentOffset: { y: pageScroll } } }], { useNativeDriver: true })')
+    for (const size of ["viewportHeight", "columnsTop", "listHeight", "paneHeight"]) {
+      expect(tablet).toContain(`notePaneSize("${size}"`)
+    }
   })
 })
