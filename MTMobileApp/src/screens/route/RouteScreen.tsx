@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   ActivityIndicator,
+  Animated,
   AppState,
   FlatList,
   Linking,
@@ -40,6 +41,7 @@ import { cachedJointPlans, jointManagersByStop, refreshJointManagers, type Agent
 import { askJointManagerForCheckIn, prefetchJointManagersForCheckIn } from "../../services/joint-visit-check-in"
 import PreviousNoteStrip from "../../components/PreviousNoteStrip"
 import { clinicFollowUp, clinicGroups, nextDoctorInClinic } from "./clinic-chain"
+import { paneFollow } from "./tablet-pane-follow"
 import { previousNoteBeforeVisit } from "../../services/previous-visit-note"
 import { ensureFieldLocation } from "../../services/field-location-permission"
 import { lastKnownPosition } from "../../services/location"
@@ -1465,6 +1467,20 @@ export default function RouteScreen() {
   const headerTop = useHeaderTop()
   const tablet = routeLayout(width) === "tablet"
   const touchTarget = tablet ? LAYOUT_TOUCH_TARGETS.expandedTablet : LAYOUT_TOUCH_TARGETS.compact
+  // The chosen stop's card follows the page down on a tablet (tablet-pane-follow.ts).
+  const pageScroll = useRef(new Animated.Value(0)).current
+  const [paneSizes, setPaneSizes] = useState({ columnsTop: 0, listHeight: 0, paneHeight: 0, viewportHeight: 0 })
+  const notePaneSize = useCallback((key: keyof typeof paneSizes, value: number) => {
+    setPaneSizes((was) => (Math.abs(was[key] - value) < 1 ? was : { ...was, [key]: value }))
+  }, [])
+  const paneTranslate = useMemo(() => {
+    const follow = paneFollow({ ...paneSizes, gap: fieldTheme.space.lg })
+    return follow ? pageScroll.interpolate({ ...follow, extrapolate: "clamp" }) : 0
+  }, [pageScroll, paneSizes])
+  const onPageScroll = useMemo(
+    () => Animated.event([{ nativeEvent: { contentOffset: { y: pageScroll } } }], { useNativeDriver: true }),
+    [pageScroll],
+  )
   const copy = ROUTE_COPY[routeLanguage(i18n.language)]
   const [route, setRoute] = useState<Route | null>(null)
   const [loading, setLoading] = useState(true)
@@ -2547,8 +2563,11 @@ export default function RouteScreen() {
             is left under the header. Held in landscape (Redmi Pad SE,
             2026-09-14) the panes got about 170 dp: the stop list showed one
             and a half stops in a box, and «Marşruta başla» was cut in half. */}
-        <ScrollView
+        <Animated.ScrollView
           contentContainerStyle={{ paddingBottom: touchTarget }}
+          onScroll={onPageScroll}
+          scrollEventThrottle={16}
+          onLayout={(event) => notePaneSize("viewportHeight", event.nativeEvent.layout.height)}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={fieldTheme.color.primary} colors={[fieldTheme.color.primary]} />}
         >
           {header}
@@ -2571,8 +2590,15 @@ export default function RouteScreen() {
             </View>
             {changePlanAction ? <View style={styles.planActionRow}>{changePlanAction}</View> : null}
           </View>
-          <View style={[styles.tabletBody, displayedPoints.length === 0 && styles.tabletEmptyBody]}>
-            <View style={styles.tabletListPane} testID="route-list-pane">
+          <View
+            style={[styles.tabletBody, displayedPoints.length === 0 && styles.tabletEmptyBody]}
+            onLayout={(event) => notePaneSize("columnsTop", event.nativeEvent.layout.y + fieldTheme.space.lg)}
+          >
+            <View
+              style={styles.tabletListPane}
+              testID="route-list-pane"
+              onLayout={(event) => notePaneSize("listHeight", event.nativeEvent.layout.height)}
+            >
               <View style={styles.tabletListContent}>
                 {displayedPoints.length === 0 ? emptyState : displayedPoints.map((item, position) => (
                   <StopRow
@@ -2598,7 +2624,11 @@ export default function RouteScreen() {
                 ))}
               </View>
             </View>
-            <View style={styles.tabletActionPane} testID="route-action-pane">
+            <Animated.View
+              style={[styles.tabletActionPane, { transform: [{ translateY: paneTranslate }] }]}
+              testID="route-action-pane"
+              onLayout={(event) => notePaneSize("paneHeight", event.nativeEvent.layout.height)}
+            >
               {remaining === 0 && totalPoints > 0 && !activeVisit ? (
                 <View style={[styles.completeCard, styles.flushTop]}>
                   <Icon name="checkmark-done-circle" size={34} color={fieldTheme.color.success} />
@@ -2606,9 +2636,9 @@ export default function RouteScreen() {
                   <Text style={styles.completeBody}>{copy.routeCompleteBody}</Text>
                 </View>
               ) : actionPanel}
-            </View>
+            </Animated.View>
           </View>
-        </ScrollView>
+        </Animated.ScrollView>
         <NotesModal
           visible={notesVisible}
           title={t("visit.checkOutButton")}
