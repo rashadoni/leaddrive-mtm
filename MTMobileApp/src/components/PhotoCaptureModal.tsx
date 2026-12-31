@@ -22,6 +22,7 @@ import { photoWatermarkPipeline } from "../lib/photo-watermark"
 import { useBootstrapStore } from "../store/bootstrap"
 import { fieldTheme, themed } from "../theme/fieldTheme"
 import { FEEDBACK_TONE_COLORS } from "./feedback-tone"
+import { locationForShot, readPositionAhead } from "./photo-capture-location"
 
 /**
  * M1-2: when this context is passed, every captured photo gets EXIF tags
@@ -108,20 +109,25 @@ function PhotoCapture({ onClose, onPhotoTaken, watermark }: Props) {
     return () => { mounted.current = false }
   }, [])
 
+  // While the agent aims, the phone finds where he stands (photo-capture-location.ts).
+  useEffect(() => {
+    readPositionAhead(watermark?.getLocation)
+  }, [watermark])
+
   const handleCapture = async () => {
     if (!camera.current || capturing) return
     setCapturing(true)
     setCaptureFailed(false)
     try {
-      // Fetch GPS in parallel with the shutter so the preview shows the
-      // watermark with no perceptible extra delay.
+      // GPS in parallel with the shutter, never longer than a moment after
+      // it: the shot waited up to 10 s for a fix indoors (photo-capture-location.ts).
       const [photo, currentLocation] = await Promise.all([
         // No shutter click: the agent photographs a shelf or a document in a
         // doctor's office or a pharmacy hall, and the click was loud enough
         // to turn heads (owner, 7 October 2026). The preview that follows is
         // the confirmation that the photo was taken.
         camera.current.takePhoto({ flash, enableShutterSound: false }),
-        watermark?.getLocation() ?? Promise.resolve(null),
+        watermark ? locationForShot(watermark.getLocation) : Promise.resolve(null),
       ])
 
       let finalPath = photo.path
@@ -147,8 +153,7 @@ function PhotoCapture({ onClose, onPhotoTaken, watermark }: Props) {
           console.warn("[PhotoCaptureModal] watermark pipeline failed:", e?.message ?? e)
         }
       }
-      // GPS for the watermark can take up to 15 s on «Ziyarətlər»; the agent
-      // may have closed the camera meanwhile. That shot was never confirmed.
+      // The agent may have closed the camera meanwhile. That shot was never confirmed.
       if (!mounted.current) return
       setPreviewPath(finalPath)
     } catch (e: any) {
